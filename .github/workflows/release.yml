@@ -18,10 +18,12 @@ on:
     inputs:
       platforms:
         description: "Platforms to build, comma separated: android,ios,macos,linux,windows (default: windows,android; use all for all five)"
+        required: false
         type: string
         default: "windows,android"
       mpv_windows_url:
         description: "Optional HTTPS URL of a Windows libmpv-2.dll .zip or .dll (default: tv-libmpv-windows-x86_64.zip from the mpv-windows prerelease)"
+        required: false
         type: string
         default: ""
 
