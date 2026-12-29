@@ -69,8 +69,7 @@ mod tests {
         )
     }
 
-    const PLUGIN_LEVEL: &str =
-        "\"settings\":[{\"name\":\"COOKIE\",\"kind\":\"secret\",\"label\":\"Cookie\"}],\"login\":{\"kind\":\"qrcode\",\"field\":\"COOKIE\"}";
+    const PLUGIN_LEVEL: &str = "\"settings\":[{\"name\":\"COOKIE\",\"kind\":\"secret\",\"label\":\"Cookie\"}],\"login\":{\"kind\":\"qrcode\",\"field\":\"COOKIE\"}";
 
     const BODY: &str = r#"export const source = { search() { return { items: [] }; }, detail() { return null; } };
 export const login = {
@@ -103,7 +102,11 @@ export const login = {
         );
         let e = block_on(poll(&p, Services::offline(), "bad")).unwrap_err();
         assert!(e.to_string().contains("「COOKIE」"), "{e}");
-        let none = plugin("\"settings\":[{\"name\":\"COOKIE\",\"kind\":\"secret\",\"label\":\"Cookie\"}]", BODY, &[]);
+        let none = plugin(
+            "\"settings\":[{\"name\":\"COOKIE\",\"kind\":\"secret\",\"label\":\"Cookie\"}]",
+            BODY,
+            &[],
+        );
         let e = block_on(start(&none, Services::offline())).unwrap_err();
         assert!(e.to_string().contains("login"), "{e}");
     }

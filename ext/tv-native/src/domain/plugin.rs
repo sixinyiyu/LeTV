@@ -191,8 +191,8 @@ impl PluginManifest {
         if !closed {
             return Err(ManifestError(tr!("manifest.no_end")));
         }
-        let value: Value = serde_json::from_str(&json)
-            .map_err(|_| ManifestError(tr!("manifest.invalid_json")))?;
+        let value: Value =
+            serde_json::from_str(&json).map_err(|_| ManifestError(tr!("manifest.invalid_json")))?;
         let object = value
             .as_object()
             .ok_or_else(|| ManifestError(tr!("manifest.not_object")))?;
@@ -248,8 +248,9 @@ fn text_value<'a>(value: &'a Value, key: &str) -> Result<&'a str, ManifestError>
 fn optional_text(object: &Map<String, Value>, key: &str) -> Result<Option<String>, ManifestError> {
     match object.get(key) {
         None | Some(Value::Null) => Ok(None),
-        Some(value) => Ok(Some(text_value(value, key)?.trim().to_owned())
-            .filter(|text| !text.is_empty())),
+        Some(value) => {
+            Ok(Some(text_value(value, key)?.trim().to_owned()).filter(|text| !text.is_empty()))
+        }
     }
 }
 
@@ -283,9 +284,8 @@ fn parse_provides(value: Option<&Value>) -> Result<Vec<Capability>, ManifestErro
             let mut provides = Vec::new();
             for item in items {
                 let word = text_value(item, "provides")?;
-                let capability = Capability::parse(word).ok_or_else(|| {
-                    ManifestError(tr!("manifest.unknown_provides", word = word))
-                })?;
+                let capability = Capability::parse(word)
+                    .ok_or_else(|| ManifestError(tr!("manifest.unknown_provides", word = word)))?;
                 if !provides.contains(&capability) {
                     provides.push(capability);
                 }
@@ -315,9 +315,8 @@ fn parse_login(value: Option<&Value>) -> Result<Option<(LoginKind, String)>, Man
                 None | Some(Value::Null) => "",
                 Some(value) => text_value(value, "login.kind")?,
             };
-            let kind = LoginKind::parse(kind_str).ok_or_else(|| {
-                ManifestError(tr!("manifest.unknown_login", kind = kind_str))
-            })?;
+            let kind = LoginKind::parse(kind_str)
+                .ok_or_else(|| ManifestError(tr!("manifest.unknown_login", kind = kind_str)))?;
             let field = match object.get("field") {
                 Some(Value::String(field)) if !field.trim().is_empty() => field.trim().to_owned(),
                 _ => return Err(ManifestError(tr!("manifest.login_field"))),
@@ -402,8 +401,7 @@ fn parse_translations(
             match value {
                 Value::Null => {}
                 Value::String(text) => {
-                    block.description =
-                        (!text.trim().is_empty()).then(|| text.trim().to_owned());
+                    block.description = (!text.trim().is_empty()).then(|| text.trim().to_owned());
                 }
                 _ => return Err(json_type("translations.description", "a string")),
             }
@@ -445,7 +443,9 @@ fn parse_translations(
                                 language = language
                             )));
                         };
-                        block.options.push((name.clone(), option.clone(), label.to_owned()));
+                        block
+                            .options
+                            .push((name.clone(), option.clone(), label.to_owned()));
                     }
                 }
             }
@@ -482,7 +482,6 @@ fn parse_json(
 }
 
 impl Draft {
-
     fn finish(mut self) -> Result<(PluginManifest, BTreeMap<String, Translation>), ManifestError> {
         // Plugin ids map directly to `<data_dir>/plugin-storage/<id>.json`, so reject Windows
         // reserved DOS device names (bare or dotted stem) and leading/trailing/consecutive dots.
@@ -856,9 +855,7 @@ mod tests {
     fn comments_allowed_before_header() {
         let src = format!(
             "// 版权说明\n\n{}",
-            block(
-                r#"{"id":"douban","name":"豆瓣","version":2,"api":2,"provides":["catalog"]}"#
-            )
+            block(r#"{"id":"douban","name":"豆瓣","version":2,"api":2,"provides":["catalog"]}"#)
         );
         assert!(PluginManifest::parse(&src).unwrap().hosts.is_empty());
     }
@@ -866,7 +863,10 @@ mod tests {
     #[test]
     fn invalid_manifests() {
         for (src, expected) in [
-            ("export function x() {}".to_owned(), "缺少 // ==LeTVPlugin=="),
+            (
+                "export function x() {}".to_owned(),
+                "缺少 // ==LeTVPlugin==",
+            ),
             (
                 "// ==LeTVPlugin==\n// {\"id\":\"d\"}\n".to_owned(),
                 "结束行",
@@ -907,10 +907,7 @@ mod tests {
             assert!(e.contains(expected), "{src:?} -> {e}");
         }
         for (body, expected) in [
-            (
-                r#"{"id":"d","name":"n","version":1,"api":2}"#,
-                "provides",
-            ),
+            (r#"{"id":"d","name":"n","version":1,"api":2}"#, "provides"),
             (
                 r#"{"id":"d","name":"n","version":1,"api":2,"provides":["video"]}"#,
                 "provides 不认识「video」",

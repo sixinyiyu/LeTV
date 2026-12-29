@@ -94,7 +94,10 @@ impl ConfigField {
         if !valid_name(name) {
             return Err(ManifestError(tr!("manifest.setting_name", what = what)));
         }
-        let kind_str = object.get("kind").and_then(Value::as_str).unwrap_or_default();
+        let kind_str = object
+            .get("kind")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
         let kind = match kind_str {
             "text" => FieldKind::Text,
             "secret" => FieldKind::Secret,
@@ -180,7 +183,10 @@ impl ConfigField {
             });
         }
         if kind != FieldKind::Select && !options.is_empty() {
-            return Err(ManifestError(tr!("manifest.option_not_select", name = name)));
+            return Err(ManifestError(tr!(
+                "manifest.option_not_select",
+                name = name
+            )));
         }
         if kind == FieldKind::Select && options.is_empty() {
             return Err(ManifestError(tr!("manifest.select_options", name = name)));
@@ -273,7 +279,11 @@ mod tests {
         let token = field(json!({ "name": "TOKEN", "kind": "secret" }));
         assert!(token.kind.is_textual() && !token.optional);
         assert_eq!(token.label, "TOKEN");
-        assert!(!field(json!({ "name": "ADULT", "kind": "bool" })).kind.is_textual());
+        assert!(
+            !field(json!({ "name": "ADULT", "kind": "bool" }))
+                .kind
+                .is_textual()
+        );
         let s = select();
         assert_eq!(
             s.options,
