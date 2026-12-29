@@ -418,35 +418,35 @@ fn parse_translations(
             ConfigLevel::Instance,
             language,
         )?);
-        if let Some(value) = entry.get("options") {
-            if !value.is_null() {
-                let Some(groups) = value.as_object() else {
-                    return Err(json_type("translations.options", "an object"));
+        if let Some(value) = entry.get("options")
+            && !value.is_null()
+        {
+            let Some(groups) = value.as_object() else {
+                return Err(json_type("translations.options", "an object"));
+            };
+            for (name, raw_group) in groups {
+                let Some(group) = raw_group.as_object() else {
+                    return Err(ManifestError(tr!(
+                        "manifest.translation_form",
+                        key = "options",
+                        language = language
+                    )));
                 };
-                for (name, raw_group) in groups {
-                    let Some(group) = raw_group.as_object() else {
+                for (option, raw_label) in group {
+                    let Some(label) = raw_label
+                        .as_str()
+                        .map(str::trim)
+                        .filter(|label| !label.is_empty())
+                    else {
                         return Err(ManifestError(tr!(
                             "manifest.translation_form",
                             key = "options",
                             language = language
                         )));
                     };
-                    for (option, raw_label) in group {
-                        let Some(label) = raw_label
-                            .as_str()
-                            .map(str::trim)
-                            .filter(|label| !label.is_empty())
-                        else {
-                            return Err(ManifestError(tr!(
-                                "manifest.translation_form",
-                                key = "options",
-                                language = language
-                            )));
-                        };
-                        block
-                            .options
-                            .push((name.clone(), option.clone(), label.to_owned()));
-                    }
+                    block
+                        .options
+                        .push((name.clone(), option.clone(), label.to_owned()));
                 }
             }
         }
@@ -458,26 +458,27 @@ fn parse_translations(
 fn parse_json(
     object: &Map<String, Value>,
 ) -> Result<(PluginManifest, BTreeMap<String, Translation>), ManifestError> {
-    let mut draft = Draft::default();
-    draft.id = optional_text(object, "id")?.unwrap_or_default();
-    draft.name = optional_text(object, "name")?.unwrap_or_default();
-    draft.version = positive_value(object, "version")?;
-    draft.api = positive_value(object, "api")?;
-    draft.provides = parse_provides(object.get("provides"))?;
-    draft.description = optional_text(object, "description")?;
-    draft.hosts = string_list(object, "hosts")?
-        .iter()
-        .flat_map(|value| domains(value))
-        .collect();
-    draft.image_referer = optional_text(object, "imageReferer")?;
-    draft.settings = parse_fields(object.get("settings"), "setting")?;
-    draft.fields = parse_fields(object.get("fields"), "field")?;
-    draft.matches = string_list(object, "matches")?
-        .iter()
-        .flat_map(|value| domains(value))
-        .collect();
-    draft.login = parse_login(object.get("login"))?;
-    draft.translations = parse_translations(object.get("translations"))?;
+    let draft = Draft {
+        id: optional_text(object, "id")?.unwrap_or_default(),
+        name: optional_text(object, "name")?.unwrap_or_default(),
+        version: positive_value(object, "version")?,
+        api: positive_value(object, "api")?,
+        provides: parse_provides(object.get("provides"))?,
+        description: optional_text(object, "description")?,
+        hosts: string_list(object, "hosts")?
+            .iter()
+            .flat_map(|value| domains(value))
+            .collect(),
+        image_referer: optional_text(object, "imageReferer")?,
+        settings: parse_fields(object.get("settings"), "setting")?,
+        fields: parse_fields(object.get("fields"), "field")?,
+        matches: string_list(object, "matches")?
+            .iter()
+            .flat_map(|value| domains(value))
+            .collect(),
+        login: parse_login(object.get("login"))?,
+        translations: parse_translations(object.get("translations"))?,
+    };
     draft.finish()
 }
 
