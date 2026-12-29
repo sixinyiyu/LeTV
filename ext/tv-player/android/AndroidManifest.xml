@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Android library manifest of tv-player: packed into the glue AAR and merged into the app's manifest by nsh when packaging.
+     TvInit：启动时拿应用 Context、记下应用是否可见（NSH 应用不跑库的 Application 类）；
+     TvPlaybackService：后台播放与投屏的前台服务（mediaPlayback，媒体通知）；
+     TvDownloadJob：Android 14 起的离线下载（用户发起的数据传输作业，没有时长限制）；
+     TvDownloadService：Android 13 及以下的离线下载前台服务（dataSync）；
+     组播权限：投屏搜索电视（SSDP）；唤醒锁：息屏时播放与投屏保持 CPU 与 Wi-Fi；
+     TvInstallReceiver：应用内更新的安装会话回报状态，收到「待用户确认」时弹出系统的安装确认；
+     安装权限：应用内更新把下载好的 APK 交给系统安装器（Updater）。 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.tv.player">
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+  <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+  <uses-feature android:name="android.software.leanback" android:required="false" />
+  <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+  <application>
+    <activity-alias
+      android:name="com.tv.player.TvLauncher"
+      android:targetActivity="com.longbridge.nsh.AppActivity"
+      android:exported="true"
+      android:banner="@drawable/tv_banner">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+      </intent-filter>
+    </activity-alias>
+    <provider
+      android:name="com.tv.player.TvInit"
+      android:authorities="${applicationId}.tv-init"
+      android:exported="false" />
+    <provider
+      android:name="com.tv.player.TvExportProvider"
+      android:authorities="${applicationId}.tv.export"
+      android:exported="false"
+      android:grantUriPermissions="true" />
+    <service
+      android:name="com.tv.player.TvPlaybackService"
+      android:exported="false"
+      android:stopWithTask="true"
+      android:foregroundServiceType="mediaPlayback" />
+    <service
+      android:name="com.tv.player.TvDownloadJob"
+      android:exported="false"
+      android:permission="android.permission.BIND_JOB_SERVICE" />
+    <service
+      android:name="com.tv.player.TvDownloadService"
+      android:exported="false"
+      android:foregroundServiceType="dataSync" />
+    <receiver
+      android:name="com.tv.player.TvInstallReceiver"
+      android:exported="false" />
+  </application>
+</manifest>
