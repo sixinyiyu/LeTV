@@ -1,0 +1,131 @@
+# Checks every push to feature/tv and every pull request:
+# - Rust formatting, clippy and crate tests (tv-i18n, tv-torrent)
+# - The app: translations, nsh check/build/test, Cargo.lock pin check, plugin types
+# - The plugin SDK: tv-plugin engine build, npm ci, Node and Bun test suites
+name: CI
+
+on:
+  push:
+    branches: [feature/tv]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_TARGET_DIR: ${{ github.workspace }}/target
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  rust:
+    name: Rust lints and crate tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the Rust toolchain of rust-toolchain.toml
+        run: rustup toolchain install --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ci-rust
+          workspaces: |
+            ext/tv-i18n
+            ext/tv-native
+            ext/tv-player
+            ext/tv-torrent
+          cache-directories: target
+      - name: Formatting
+        run: for crate in tv-i18n tv-native tv-player tv-torrent; do (cd "ext/$crate" && cargo fmt --check); done
+      - name: Clippy
+        run: for crate in tv-i18n tv-native tv-player tv-torrent; do (cd "ext/$crate" && cargo clippy --locked --all-targets -- -D warnings); done
+      - name: tv-i18n and tv-torrent tests
+        run: for crate in tv-i18n tv-torrent; do (cd "ext/$crate" && cargo test --locked); done
+
+  app:
+    name: App type check and tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install the Rust toolchain of rust-toolchain.toml
+        run: rustup toolchain install --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ci-app
+          workspaces: |
+            ext/tv-native
+            ext/tv-player
+            ext/tv-torrent
+          cache-directories: target
+      - name: Translations complete and consistent
+        run: node tools/locales.mjs
+      # Pinned to match ext/*/Cargo.toml (=0.11.1)
+      - uses: native-shell/setup-nsh@1c198b17b9d7af36855917cf8c1934652c70e54c # v1.0.0
+        with:
+          version: v0.11.1
+      - name: The Rust dependency versions of Cargo.lock
+        run: node tools/rust-lock.mjs
+      - name: Type check (cargo check and tsc)
+        run: nsh check
+      - name: Bundle check (unknown classes and JSX structure)
+        run: nsh build
+      - name: Tests (cargo test of the app's crates and the headless UI tests)
+        run: nsh test --junit .nsh/test-results.xml
+      - name: The build kept the versions of Cargo.lock
+        run: node tools/rust-lock.mjs --check
+      - name: Plugin types
+        run: node tools/check-plugins.mjs
+
+  sdk:
+    name: Plugin SDK
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+      - name: Install the Rust toolchain of rust-toolchain.toml
+        run: rustup toolchain install --no-self-update
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ci-sdk
+          workspaces: ext/tv-native
+          cache-directories: target
+      - name: The engine the SDK runs plugins in (tv-plugin)
+        run: cargo build --locked --features cli --bin tv-plugin --manifest-path ext/tv-native/Cargo.toml
+      - name: Install the SDK's dependencies
+        run: npm ci
+        working-directory: plugin-sdk
+      # The manifest mirror is checked against the engine, and every template is scaffolded,
+      # checked and tested: on Node and on Bun, the two runtimes the SDK supports
+      - name: SDK tests (Node)
+        run: npm test
+        working-directory: plugin-sdk
+        env:
+          TV_ENGINE: ${{ github.workspace }}/target/debug/tv-plugin
+      - name: SDK tests (Bun)
+        run: bun test
+        working-directory: plugin-sdk
+        env:
+          TV_ENGINE: ${{ github.workspace }}/target/debug/tv-plugin
+      # The SDK as a user gets it: packed, installed outside the repository, with the engine coming
+      # from its platform package instead of a cargo build
+      - name: The packed SDK works outside the repository
+        run: node tools/packed-smoke.mjs "$GITHUB_WORKSPACE/target/debug/tv-plugin"
+        working-directory: plugin-sdk
