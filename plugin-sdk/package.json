@@ -1,0 +1,42 @@
+{
+  "name": "tv-plugin-sdk",
+  "version": "1.1.0",
+  "tvApi": 2,
+  "description": "Scaffolding, build and test tools for TV plugins (API 2): TypeScript sources bundled into a single plugin file, manifest validation, the real sandbox for tests and fixtures, a dev server, and plugin repository indexes.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sixinyiyu/LeTV.git",
+    "directory": "plugin-sdk"
+  },
+  "homepage": "https://github.com/sixinyiyu/LeTV",
+  "bugs": "https://github.com/sixinyiyu/LeTV/issues",
+  "keywords": ["tv", "plugin", "sdk", "quickjs", "cli"],
+  "type": "module",
+  "bin": {
+    "tvp": "bin/tvp.mjs"
+  },
+  "exports": {
+    "./harness": "./src/harness.mjs",
+    "./tv-plugin.d.ts": "./tv-plugin.d.ts"
+  },
+  "files": [
+    "bin",
+    "src",
+    "templates",
+    "tv-plugin.d.ts"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.0",
+    "typescript": "^7.0.0"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.mjs\""
+  }
+}
