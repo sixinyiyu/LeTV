@@ -1,0 +1,14 @@
+{
+  "name": "__ID__",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tvp build",
+    "check": "tvp check",
+    "test": "tvp test",
+    "dev": "tvp dev"
+  },
+  "devDependencies": {
+    "tv-plugin-sdk": "^__SDK_VERSION__"
+  }
+}
