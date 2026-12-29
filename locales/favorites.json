@@ -1,0 +1,39 @@
+{
+  "_version": 2,
+  "favorites.title": {
+    "en": "Favorites",
+    "zh": "收藏"
+  },
+  "favorites.clear_confirm": {
+    "en": "Clear the favorites?",
+    "zh": "清空收藏？"
+  },
+  "favorites.clear": {
+    "en": "Clear favorites",
+    "zh": "清空收藏"
+  },
+  "favorites.remove_label": {
+    "en": "Remove %{name} from favorites",
+    "zh": "取消收藏%{name}"
+  },
+  "favorites.empty": {
+    "en": "No favorites yet",
+    "zh": "还没有收藏"
+  },
+  "favorites.count": {
+    "en": "%{count} saved",
+    "zh": "已收藏 %{count} 部"
+  },
+  "favorites.unavailable_title": {
+    "en": "This favorite cannot be opened",
+    "zh": "这个收藏暂时打不开"
+  },
+  "favorites.unavailable_description": {
+    "en": "The resource set that supplied “%{title}” was removed or is no longer available.",
+    "zh": "「%{title}」所属的资源集已移除或不可用。"
+  },
+  "favorites.no_source": {
+    "en": "No resource set is available right now.",
+    "zh": "当前没有可用的资源集。"
+  }
+}

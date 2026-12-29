@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <defs>
+    <mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#fff"/>
+      <path d="M454 300 L704 438 L454 576 Z" fill="#000" stroke="#000" stroke-width="38" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <g transform="translate(54 54) scale(0.087) translate(-498 -529)" fill="#fff">
+    <path d="M292 272 H392 V616 H646 V724 H292 Z" mask="url(#cut)"/>
+    <path d="M454 300 L704 438 L454 576 Z"/>
+    <path d="M292 760 H400 V786 H292 Z"/>
+  </g>
+</svg>

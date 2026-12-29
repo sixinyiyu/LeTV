@@ -1,0 +1,147 @@
+{
+  "_version": 2,
+  "manifest.invalid": {
+    "en": "Invalid plugin manifest: %{reason}",
+    "zh": "插件清单无效：%{reason}"
+  },
+  "manifest.no_block": {
+    "en": "No // ==LeTVPlugin== block",
+    "zh": "缺少 // ==LeTVPlugin== 声明块"
+  },
+  "manifest.block_lines": {
+    "en": "The block may only hold // comment lines",
+    "zh": "声明块只能由 // 注释行组成"
+  },
+  "manifest.no_end": {
+    "en": "No // ==/LeTVPlugin== end line",
+    "zh": "缺少 // ==/LeTVPlugin== 结束行"
+  },
+  "manifest.invalid_json": {
+    "en": "The block should contain one JSON object",
+    "zh": "声明块内应为一段 JSON 对象"
+  },
+  "manifest.not_object": {
+    "en": "The manifest should be a JSON object",
+    "zh": "插件清单应为 JSON 对象"
+  },
+  "manifest.json_type": {
+    "en": "%{key}: expected %{expected}",
+    "zh": "%{key}：应为 %{expected}"
+  },
+  "manifest.positive": {
+    "en": "%{what} should be a positive integer",
+    "zh": "%{what} 应为正整数"
+  },
+  "manifest.unknown_provides": {
+    "en": "provides does not know “%{word}”",
+    "zh": "provides 不认识「%{word}」"
+  },
+  "manifest.unknown_login": {
+    "en": "login does not know “%{kind}” (only qrcode)",
+    "zh": "login 不认识「%{kind}」（只有 qrcode）"
+  },
+  "manifest.login_field": {
+    "en": "login should name the setting the credentials go in: { \"kind\": \"qrcode\", \"field\": \"NAME\" }",
+    "zh": "login 要写明凭据存进哪个配置项：{ \"kind\": \"qrcode\", \"field\": \"名称\" }"
+  },
+  "manifest.id": {
+    "en": "id should be lowercase letters, digits, -, _ and .",
+    "zh": "id 应由小写字母、数字、-、_、. 组成"
+  },
+  "manifest.no_name": {
+    "en": "No name",
+    "zh": "缺少 name"
+  },
+  "manifest.no_version": {
+    "en": "No version (a positive integer)",
+    "zh": "缺少 version（正整数）"
+  },
+  "manifest.no_api": {
+    "en": "No api (the plugin API version)",
+    "zh": "缺少 api（插件 API 版本）"
+  },
+  "manifest.api_newer": {
+    "en": "The plugin needs API version %{api} and the app supports up to %{supported}: update the app",
+    "zh": "插件需要 API 版本 %{api}，应用只支持到 %{supported}，请更新应用"
+  },
+  "manifest.api_older": {
+    "en": "The plugin uses the old API version %{api} and the app needs %{supported}: update the plugin",
+    "zh": "插件用的是旧的 API 版本 %{api}，应用需要 %{supported}，请更新插件"
+  },
+  "manifest.no_provides": {
+    "en": "No provides (catalog, source, live, music, resolver or theme)",
+    "zh": "缺少 provides（catalog、source、live、music、resolver 或 theme）"
+  },
+  "manifest.image_referer": {
+    "en": "imageReferer should be an http(s) address",
+    "zh": "imageReferer 应为 http(s) 地址"
+  },
+  "manifest.field_source": {
+    "en": "fields is only for plugins providing source, live or music",
+    "zh": "fields 只用于提供 source、live 或 music 的插件"
+  },
+  "manifest.resolver_match": {
+    "en": "A plugin providing resolver declares the addresses it resolves with matches",
+    "zh": "提供 resolver 的插件要用 matches 声明能解析的地址"
+  },
+  "manifest.login_no_field": {
+    "en": "login: no setting “%{field}”",
+    "zh": "login：没有配置项「%{field}」"
+  },
+  "manifest.login_field_kind": {
+    "en": "login: the setting “%{field}” should be textual (text, secret, url)",
+    "zh": "login：配置项「%{field}」应为文本类（text、secret、url）"
+  },
+  "manifest.duplicate_setting": {
+    "en": "The setting “%{name}” appears twice",
+    "zh": "配置项「%{name}」重名"
+  },
+  "manifest.setting_name": {
+    "en": "%{what}: a name starts with a letter and holds letters, digits and _",
+    "zh": "%{what} 的名称应为字母开头的字母、数字、_"
+  },
+  "manifest.setting_type": {
+    "en": "%{what} %{name}: the type should be text, secret, url, bool or select",
+    "zh": "%{what} %{name} 的类型应为 text、secret、url、bool 或 select"
+  },
+  "manifest.setting_optional": {
+    "en": "%{what} %{name}: bool and select always have a default and cannot be optional",
+    "zh": "%{what} %{name}：bool 与 select 总有默认值，不能设为 optional"
+  },
+  "manifest.option_form": {
+    "en": "options entries should be { \"value\": \"...\", \"label\": \"...\" }",
+    "zh": "options 每项应为 { \"value\": \"...\", \"label\": \"...\" }"
+  },
+  "manifest.option_unknown": {
+    "en": "%{name}: no such setting",
+    "zh": "%{name}：没有这个配置项"
+  },
+  "manifest.option_not_select": {
+    "en": "%{name}: only select settings have options",
+    "zh": "%{name}：只有 select 配置项有选项"
+  },
+  "manifest.option_duplicate": {
+    "en": "%{name}: the choice “%{value}” appears twice",
+    "zh": "%{name}：选项「%{value}」重复"
+  },
+  "manifest.select_options": {
+    "en": "The select setting %{name} declares its choices with options",
+    "zh": "select 配置项 %{name} 要声明 options"
+  },
+  "manifest.language": {
+    "en": "Not a language tag: %{language}",
+    "zh": "不是语言标签：%{language}"
+  },
+  "manifest.translation_form": {
+    "en": "translations.%{key} (%{language}) should map names to display text",
+    "zh": "translations.%{key}（%{language}）应把名称映射到显示名"
+  },
+  "manifest.translation_unknown": {
+    "en": "translations.%{key}.%{name} (%{language}): no such item",
+    "zh": "translations.%{key}.%{name}（%{language}）：没有这个配置项"
+  },
+  "manifest.translation_option": {
+    "en": "translations.options.%{name}.%{value} (%{language}): no such choice",
+    "zh": "translations.options.%{name}.%{value}（%{language}）：没有这个选项"
+  }
+}

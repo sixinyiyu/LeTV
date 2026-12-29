@@ -1,0 +1,179 @@
+{
+  "_version": 2,
+  "sources.empty": {
+    "en": "No video sources yet",
+    "zh": "还没有影视源"
+  },
+  "sources.added_count": {
+    "en": "%{count} added",
+    "zh": "已添加 %{count} 个"
+  },
+  "sources.unavailable": {
+    "en": "Unavailable",
+    "zh": "不可用"
+  },
+  "sources.plugin_deleted": {
+    "en": "The video source provider was deleted (%{id})",
+    "zh": "影视源实现已删除（%{id}）"
+  },
+  "sources.no_plugins": {
+    "en": "No plugin provides video sources",
+    "zh": "没有提供影视源的插件"
+  },
+  "sources.choose_plugin": {
+    "en": "Choose a video source type",
+    "zh": "选择影视源类型"
+  },
+  "sources.duplicate": {
+    "en": "This video source is already added",
+    "zh": "这个影视源已经添加过了"
+  },
+  "sources.configure_first": {
+    "en": "Set up “%{name}” first",
+    "zh": "先配置「%{name}」"
+  },
+  "sources.configure": {
+    "en": "Set it up",
+    "zh": "去配置"
+  },
+  "sources.name": {
+    "en": "Name",
+    "zh": "名称"
+  },
+  "sources.name_placeholder": {
+    "en": "e.g. My resource site",
+    "zh": "如：我的资源站"
+  },
+  "sources.test_save": {
+    "en": "Test and save",
+    "zh": "测试并保存"
+  },
+  "sources.testing": {
+    "en": "Testing the connection",
+    "zh": "正在测试连接"
+  },
+  "sources.delete_confirm": {
+    "en": "Delete “%{name}”?",
+    "zh": "删除“%{name}”？"
+  },
+  "sources.delete_description": {
+    "en": "Once deleted it has to be added again.",
+    "zh": "删除后需要重新添加。"
+  },
+  "sources.edit": {
+    "en": "Edit the video source",
+    "zh": "编辑影视源"
+  },
+  "sources.deleted": {
+    "en": "This video source was deleted",
+    "zh": "这个影视源已删除"
+  },
+  "sources.delete": {
+    "en": "Delete the video source",
+    "zh": "删除影视源"
+  },
+  "sources.title": {
+    "en": "Video sources",
+    "zh": "影视源"
+  },
+  "sources.add": {
+    "en": "Add video source",
+    "zh": "添加影视源"
+  },
+  "sources.config_hint": {
+    "en": "Fill in this video source's instance config; it is saved after the connection test passes",
+    "zh": "填写该影视源的实例配置，测试连接通过后保存"
+  },
+  "sources.test_failed": {
+    "en": "Connection test failed: %{reason}",
+    "zh": "连接测试失败：%{reason}"
+  },
+  "sources.tvbox_title": {
+    "en": "Import TVBox config",
+    "zh": "导入 TVBox 配置"
+  },
+  "sources.tvbox_hint": {
+    "en": "Single-store or multi-store JSON/JSONC. Only type 0/1 MacCMS sites are added; they can be used as video sources and selected as home resource sets in Resource sets & channels; type 3 spiders are skipped.",
+    "zh": "支持单仓/多仓 JSON/JSONC。只导入 type 0/1 的苹果 CMS 站点；既可作为影视源，也可在「资源集与频道」中选为首页资源集；type 3 爬虫会跳过。"
+  },
+  "sources.tvbox_placeholder": {
+    "en": "TVBox config URL",
+    "zh": "TVBox 配置地址"
+  },
+  "sources.tvbox_import": {
+    "en": "Import",
+    "zh": "导入"
+  },
+  "sources.tvbox_importing": {
+    "en": "Importing",
+    "zh": "正在导入"
+  },
+  "sources.tvbox_need_url": {
+    "en": "Enter a TVBox config URL",
+    "zh": "请填写 TVBox 配置地址"
+  },
+  "sources.tvbox_failed": {
+    "en": "Import failed: %{reason}",
+    "zh": "导入失败：%{reason}"
+  },
+  "sources.tvbox_result": {
+    "en": "Import finished: %{added} video sources added, %{duplicates} duplicates skipped, %{failed} parse failures, %{skipped} type 3/unsupported skipped",
+    "zh": "导入完成：新增 %{added} 个影视源，跳过重复 %{duplicates} 个，解析失败 %{failed} 个，忽略 type 3/不支持 %{skipped} 个"
+  },
+  "sources.tvbox_store_failures": {
+    "en": "%{count} sub-config(s) failed to load",
+    "zh": "%{count} 个子配置加载失败"
+  },
+  "sources.tvbox_failed_names": {
+    "en": "Failed: %{names}…",
+    "zh": "失败：%{names}…"
+  },
+  "sources.tvbox_topics": {
+    "en": "TVBox topics",
+    "zh": "TVBox 专题"
+  },
+  "sources.tvbox_topic_open": {
+    "en": "Open topic",
+    "zh": "打开专题"
+  },
+  "sources.tvbox_topic_live": {
+    "en": "%{count} live entries",
+    "zh": "%{count} 个直播入口"
+  },
+  "sources.tvbox_topic_no_live": {
+    "en": "No live entries",
+    "zh": "没有直播入口"
+  },
+  "sources.tvbox_topic_sites": {
+    "en": "Playback sites",
+    "zh": "点播站点"
+  },
+  "sources.tvbox_topic_sites_hint": {
+    "en": "Choose a site as the home resource set",
+    "zh": "选择站点作为首页资源集"
+  },
+  "sources.tvbox_topic_site_open": {
+    "en": "Use as home resource set",
+    "zh": "设为首页资源集"
+  },
+  "sources.tvbox_topic_no_sites": {
+    "en": "No playback sites",
+    "zh": "没有点播站点"
+  },
+  "sources.tvbox_topic_live_hint": {
+    "en": "Live playlists load only after opening an entry",
+    "zh": "进入直播入口后才会加载直播列表"
+  },
+  "sources.tvbox_topic_missing": {
+    "en": "This TVBox topic no longer exists",
+    "zh": "这个 TVBox 专题已不存在"
+  },
+  "sources.tvbox_topic_delete_confirm": {
+    "en": "Delete TVBox topic “%{name}”?",
+    "zh": "删除 TVBox 专题“%{name}”？"
+  },
+  "sources.tvbox_topic_delete_description": {
+    "en": "Its linked playback sites and live entries are removed; global live sources are not affected.",
+    "zh": "该专题关联的点播站点和直播入口会一起删除，不影响全局直播源。"
+  }
+}

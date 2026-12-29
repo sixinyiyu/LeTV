@@ -1,0 +1,87 @@
+{
+  "_version": 2,
+  "playback.playing": {
+    "en": "Now playing",
+    "zh": "正在播放"
+  },
+  "playback.pause": {
+    "en": "Pause",
+    "zh": "暂停"
+  },
+  "playback.resume": {
+    "en": "Resume",
+    "zh": "继续播放"
+  },
+  "playback.seek_back": {
+    "en": "Back 10 seconds",
+    "zh": "快退 10 秒"
+  },
+  "playback.seek_forward": {
+    "en": "Forward 10 seconds",
+    "zh": "快进 10 秒"
+  },
+  "playback.next": {
+    "en": "Next episode",
+    "zh": "下一集"
+  },
+  "playback.prev": {
+    "en": "Previous episode",
+    "zh": "上一集"
+  },
+  "playback.playlist": {
+    "en": "Playlist",
+    "zh": "播放列表"
+  },
+  "playback.resolving": {
+    "en": "Resolving stream",
+    "zh": "正在解析播放地址"
+  },
+  "playback.error": {
+    "en": "Playback failed: %{reason}",
+    "zh": "播放失败：%{reason}"
+  },
+  "playback.empty": {
+    "en": "Nothing is playing",
+    "zh": "没有正在播放的内容"
+  },
+  "playback.buffering": {
+    "en": "Buffering…",
+    "zh": "缓冲中…"
+  },
+  "playback.list_title": {
+    "en": "Playlist",
+    "zh": "播放列表"
+  },
+  "playback.list_queue": {
+    "en": "Up next",
+    "zh": "接下来播放"
+  },
+  "playback.list_count": {
+    "en": "%{count} items",
+    "zh": "%{count} 项"
+  },
+  "playback.list_empty": {
+    "en": "The playlist is empty",
+    "zh": "暂无播放列表"
+  },
+  "playback.now": {
+    "en": "Now playing",
+    "zh": "正在播放"
+  },
+  "playback.mute": {
+    "en": "Mute",
+    "zh": "静音"
+  },
+  "playback.unmute": {
+    "en": "Unmute",
+    "zh": "取消静音"
+  },
+  "playback.speed": {
+    "en": "Playback speed",
+    "zh": "播放速度"
+  },
+  "playback.speed_value": {
+    "en": "Speed %{rate}x",
+    "zh": "倍速 %{rate}x"
+  }
+}

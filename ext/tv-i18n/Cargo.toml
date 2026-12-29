@@ -1,0 +1,19 @@
+[package]
+name = "tv-i18n"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "The texts of TV's Rust crates in the language the app shows: every locales/*.json built in once, read on any thread."
+
+[workspace]
+
+[dependencies]
+serde_json = "1.0.154"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+[profile.dev.package."*"]
+opt-level = 1

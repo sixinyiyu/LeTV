@@ -1,0 +1,143 @@
+{
+  "_version": 2,
+  "channels.title": {
+    "en": "Resource sets & channels",
+    "zh": "资源集与频道"
+  },
+  "channels.home_source": {
+    "en": "Home resource set",
+    "zh": "首页资源集"
+  },
+  "channels.home_source_hint": {
+    "en": "Choose which resource set supplies the home page",
+    "zh": "选择首页内容来自哪个资源集"
+  },
+  "channels.manage": {
+    "en": "Channels",
+    "zh": "频道管理"
+  },
+  "channels.manage_hint": {
+    "en": "Choose which channels appear in the top navigation",
+    "zh": "控制顶部导航显示哪些频道"
+  },
+  "channels.preview": {
+    "en": "Home preview",
+    "zh": "首页效果预览"
+  },
+  "channels.preview_hint": {
+    "en": "A rough preview of the home layout and section order for the current home resource set",
+    "zh": "按当前首页资源集展示首页的大致布局与内容顺序"
+  },
+  "channels.fallback_title": {
+    "en": "Fallback",
+    "zh": "回退策略"
+  },
+  "channels.fallback": {
+    "en": "When a request fails or the device is offline the last cache is used; without a cache the built-in default home page (featured banner + poster row) is shown",
+    "zh": "接口失败或离线时使用上次缓存；没有缓存则展示内置默认首页（大图推荐 + 海报横排）"
+  },
+  "channels.empty": {
+    "en": "Nothing in this channel yet",
+    "zh": "该频道暂无内容"
+  },
+  "channels.unsupported": {
+    "en": "The current resource set does not provide this channel",
+    "zh": "当前资源集暂不支持该频道"
+  },
+  "channels.sections_count": {
+    "en": "%{count} content blocks",
+    "zh": "共 %{count} 个内容区块"
+  },
+  "channels.no_source": {
+    "en": "No home resource set selected",
+    "zh": "未选择首页资源集"
+  },
+  "channels.preview_empty": {
+    "en": "No home content to preview yet",
+    "zh": "暂无首页内容预览"
+  },
+  "channels.home": {
+    "en": "Home",
+    "zh": "首页"
+  },
+  "channels.countdown": {
+    "en": "Ends in %{time}",
+    "zh": "距结束 %{time}"
+  },
+  "channels.no_channels": {
+    "en": "The current resource set declares no channels",
+    "zh": "当前资源集没有声明频道"
+  },
+  "channels.probe": {
+    "en": "Empty content detection",
+    "zh": "空内容过滤"
+  },
+  "channels.probe_title": {
+    "en": "Hide empty channels and topics",
+    "zh": "隐藏空频道和空专题"
+  },
+  "channels.probe_hint": {
+    "en": "Applies to every home resource set: probe channels and home rows first, hiding entries with no content or failed loads (adds a few requests).",
+    "zh": "对所有首页资源集生效：提前探测频道和首页列表，过滤没有内容或加载失败的入口（会增加少量接口请求）。"
+  },
+  "channels.layout.hero": {
+    "en": "Featured banner",
+    "zh": "大图推荐"
+  },
+  "channels.layout.posters": {
+    "en": "Poster row",
+    "zh": "海报横排"
+  },
+  "channels.layout.backdrops": {
+    "en": "Landscape row",
+    "zh": "横图横排"
+  },
+  "channels.layout.row1": {
+    "en": "Single-column posters",
+    "zh": "单列海报"
+  },
+  "channels.layout.row2": {
+    "en": "2-column posters",
+    "zh": "两列海报"
+  },
+  "channels.layout.row3": {
+    "en": "3-column posters",
+    "zh": "三列海报"
+  },
+  "channels.layout.row4": {
+    "en": "4-column posters",
+    "zh": "四列海报"
+  },
+  "channels.layout.list": {
+    "en": "Poster list",
+    "zh": "列表海报"
+  },
+  "channels.layout.live": {
+    "en": "Live channels",
+    "zh": "直播频道"
+  },
+  "channels.layout.tiles": {
+    "en": "Category shortcuts",
+    "zh": "分类入口"
+  },
+  "channels.layout.people": {
+    "en": "People",
+    "zh": "人物"
+  },
+  "channels.layout.images": {
+    "en": "Image row",
+    "zh": "图片墙"
+  },
+  "channels.layout.facts": {
+    "en": "Facts",
+    "zh": "资料信息"
+  },
+  "channels.layout.text": {
+    "en": "Text block",
+    "zh": "文字说明"
+  },
+  "channels.layout.generic": {
+    "en": "Content block",
+    "zh": "内容区块"
+  }
+}
