@@ -1,6 +1,6 @@
 // 播放页: wraps the native `tv.player` component, resolves the episode's playback URL (Sources.resolve when
 // needed), shows a minimal control bar (play/pause, seek ±10s, prev/next, playlist) and writes watch history.
-import { computed, effect, lifecycle, List, resource, signal, Text, untracked, View, type NativeComponentRef } from "nsh";
+import { computed, effect, lifecycle, List, resource, signal, Text, untracked, View, type KeyEvent, type NativeComponentRef } from "nsh";
 import { Slider } from "nsh/base";
 import type { MediaSubtitle, PlayMedia } from "tv-player";
 import type { Resolved } from "tv-native";
@@ -20,6 +20,8 @@ import {
 import { listPlugins, resolveSourceUrl } from "../../core/plugins";
 import { findPlaybackSource } from "../../core/sources";
 import { nav, rootStack } from "../../router";
+
+const CONTROLS_HIDE_DELAY_MS = 3000;
 
 function formatTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return "00:00";
@@ -108,6 +110,8 @@ export function PlayerPage() {
   };
   const paused = signal(false);
   const showPlaylist = signal(false);
+  const controlsVisible = signal(true);
+  let controlsTimer: ReturnType<typeof setTimeout> | null = null;
   const muted = signal(false);
   const rates = [0.75, 1, 1.25, 1.5, 2];
   const rateIndex = signal(1);
@@ -115,6 +119,7 @@ export function PlayerPage() {
   const rateLabel = () => rate().toFixed(2).replace(/\.?0+$/, "");
   const applyRate = () => playerRef?.command("rate", rate());
   const cycleRate = () => {
+    showControls();
     const next = (rateIndex() + 1) % rates.length;
     rateIndex.set(next);
     playerRef?.command("rate", rates[next] ?? 1);
@@ -248,6 +253,51 @@ export function PlayerPage() {
     return key !== null && loadedKey() === key;
   };
   const controlsDisabled = () => !loaded() || error() !== null;
+  /** Controls stay pinned while the player is not actively playing or the user is interacting with a panel. */
+  const controlsPinned = () => !loaded() || paused() || buffering() || error() !== null || showPlaylist();
+  const controlsShown = () => controlsVisible() || controlsPinned();
+  const clearControlsTimer = () => {
+    if (controlsTimer !== null) {
+      clearTimeout(controlsTimer);
+      controlsTimer = null;
+    }
+  };
+  const scheduleControlsHide = () => {
+    clearControlsTimer();
+    if (controlsPinned()) return;
+    controlsTimer = setTimeout(() => {
+      controlsTimer = null;
+      if (!controlsPinned()) controlsVisible.set(false);
+    }, CONTROLS_HIDE_DELAY_MS);
+  };
+  const showControls = () => {
+    if (!controlsVisible()) controlsVisible.set(true);
+    scheduleControlsHide();
+  };
+  const toggleControls = () => {
+    if (controlsPinned()) return;
+    if (controlsShown()) {
+      clearControlsTimer();
+      controlsVisible.set(false);
+    } else {
+      showControls();
+    }
+  };
+  const handleKeyDown = (e: KeyEvent) => {
+    // TV remotes usually have a menu key (Android KEYCODE_MENU arrives as
+    // ContextMenu): use it to toggle the controls instead of only revealing them.
+    if (e.key === "ContextMenu" || e.key === "Menu") {
+      toggleControls();
+      return;
+    }
+    showControls();
+  };
+  effect(() => {
+    // Re-arm or cancel auto-hide when playback state changes (pause, buffer, error, playlist, load).
+    controlsPinned();
+    scheduleControlsHide();
+    return clearControlsTimer;
+  });
   const canPrev = () => (session()?.index ?? 0) > 0;
   const canNext = () => {
     const current = session();
@@ -256,10 +306,12 @@ export function PlayerPage() {
   const seekDisabled = () => controlsDisabled() || Boolean(item()?.live) || duration() <= 0;
   const togglePause = () => {
     if (controlsDisabled()) return;
+    showControls();
     paused.set(!paused());
   };
   const seekTo = (value: number) => {
     if (seekDisabled() || !Number.isFinite(value)) return;
+    showControls();
     const total = duration();
     const target = Math.max(0, Math.min(total > 0 ? total : value, value));
     playerRef?.command("seek", target);
@@ -268,9 +320,11 @@ export function PlayerPage() {
   };
   const seekBy = (offset: number) => {
     if (seekDisabled()) return;
+    showControls();
     seekTo(currentTime() + offset);
   };
   const switchTo = (index: number) => {
+    showControls();
     selectPlaybackIndex(index);
     paused.set(false);
     buffering.set(true);
@@ -324,7 +378,12 @@ export function PlayerPage() {
 
   return (
     <Page title={session()?.title ?? t("playback.playing")} bar="none" popOnBack>
-      <View class="flex-1 bg-player">
+      <View
+        class="flex-1 bg-player"
+        onMouseEnter={() => showControls()}
+        onMouseMove={() => showControls()}
+        onKeyDown={handleKeyDown}
+      >
         <If
           when={session() !== null}
           else={
@@ -409,6 +468,14 @@ export function PlayerPage() {
           <If when={playback() !== null && playback() !== undefined}>
             {() => (
               <>
+                {/* Tap the video surface to toggle the overlay controls. */}
+                <Pressable
+                  class="absolute inset-0"
+                  accessibilityLabel={t("playback.toggle_controls")}
+                  onPress={toggleControls}
+                >
+                  <View class="flex-1" />
+                </Pressable>
                 {/* status overlays */}
                 <If when={buffering() && !error()}>
                   <View class="absolute inset-0 items-center justify-center" style={{ pointerEvents: "none" }}>
@@ -425,6 +492,8 @@ export function PlayerPage() {
                   )}
                 </If>
 
+                <If when={controlsShown()}>
+                  <View class="absolute inset-0" style={{ pointerEvents: "box-none" }}>
                 {/* top chrome */}
                 <View
                   class="absolute inset-x-0 top-0 h-32"
@@ -579,6 +648,8 @@ export function PlayerPage() {
                     </View>
                   </If>
                 </View>
+                  </View>
+                </If>
 
                 {/* Playlist drawer: stays inside the player so opening it never unmounts or pauses NativePlayer. */}
                 <If when={showPlaylist() && session() !== null}>

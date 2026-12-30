@@ -433,6 +433,32 @@ test("video player seeks when dragging the progress slider", async () => {
   expect(app.shows("01:00")).toBe(false);
 });
 
+test("TV video player auto-hides controls and reveals them on demand", async () => {
+  const url = `${CURATED_URL}?player-tv-controls=1`;
+  const app = await open("../App.tsx", {
+    locale: "zh-CN",
+    clock: {},
+    storage: {
+      "letv.tv-mode.v1": '"on"',
+      "letv.plugin-home-catalog.v1": '"curated"',
+      "letv.plugin-configs.v1": JSON.stringify({ curated: { url } }),
+    },
+    network: { [`GET ${url}`]: { body: PLAYER_DOCUMENT } },
+    width: 1920,
+    height: 1080,
+  });
+  await app.waitFor("可拖动视频");
+  await app.press("可拖动视频");
+  await app.waitFor("正在播放");
+  await app.nativeEvent("id:player-native", "load", {});
+  await app.nativeEvent("id:player-native", "progress", { currentTime: 60, duration: 300 });
+  expect(app.shows("01:00")).toBe(true);
+  await app.wait(3100);
+  expect(app.shows("01:00")).toBe(false);
+  await app.press("显示或隐藏播放控制");
+  expect(app.shows("01:00")).toBe(true);
+});
+
 test("TV video player long-presses next episode to seek forward", async () => {
   const url = `${CURATED_URL}?player-tv=1`;
   const app = await open("../App.tsx", {

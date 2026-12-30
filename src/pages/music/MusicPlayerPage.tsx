@@ -543,8 +543,10 @@ export function MusicPlayerPage() {
           }}
         />
 
-        {/* Audio-only native surface: kept mounted off-screen so libmpv keeps its audio pipeline. */}
-        <View class="absolute inset-0" style={{ opacity: 0, pointerEvents: "none" }}>
+        {/* Audio-only native surface: NSH skips drawing a subtree whose opacity is 0, so an
+            opacity-0 container never composes the Windows native visual and libmpv is never
+            placed/initialized. Keep a tiny visible surface instead; audio does not depend on size. */}
+        <View class="absolute bottom-0 left-0" style={{ width: 2, height: 2, pointerEvents: "none" }}>
           <NativePlayer
             testID="music-player-native"
             ref={(node) => {

@@ -306,7 +306,7 @@ export function EpisodesPage(props: { route: EpisodesRoute }) {
                 </View>
               )}
             </If>
-            <View class="min-w-0 flex-1 flex-col gap-1">
+            <View class="min-h-[132px] min-w-0 flex-1 flex-col justify-center gap-1">
               <Text class="text-[30px] font-bold text-foreground line-clamp-1">{props.route.title}</Text>
               <If when={detail() !== null && detail() !== undefined}>
                 {() => {
@@ -318,6 +318,19 @@ export function EpisodesPage(props: { route: EpisodesRoute }) {
                   );
                 }}
               </If>
+              {/* Keep a fixed-height progress slot in the header so neither the title nor the
+                  content jumps when the skeleton is replaced by the first matched lines. */}
+              <View class="h-6 flex-row items-center gap-2">
+                <If when={matchState().loading}>
+                  <Spinner size="sm" tone="muted" />
+                  <Text class="text-[12px] text-muted-foreground line-clamp-1">
+                    {t("episodes.matching_progress", {
+                      done: matchState().done,
+                      total: matchState().total,
+                    })}
+                  </Text>
+                </If>
+              </View>
             </View>
           </View>
 
@@ -330,18 +343,6 @@ export function EpisodesPage(props: { route: EpisodesRoute }) {
           <If when={playbackSources().length > 0}>
             <If when={matchState().loading && choices().length === 0}>
               <EpisodesSkeleton />
-            </If>
-
-            <If when={matchState().loading}>
-              <View class={`flex-row items-center gap-2 ${gutterX()}`}>
-                <Spinner size="sm" tone="muted" />
-                <Text class="text-[13px] text-muted-foreground">
-                  {t("episodes.matching_progress", {
-                    done: matchState().done,
-                    total: matchState().total,
-                  })}
-                </Text>
-              </View>
             </If>
 
             <If when={reconciled().hidden > 0}>

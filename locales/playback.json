@@ -87,5 +87,9 @@
   "playback.speed_value": {
     "en": "Speed %{rate}x",
     "zh": "倍速 %{rate}x"
+  },
+  "playback.toggle_controls": {
+    "en": "Show or hide playback controls",
+    "zh": "显示或隐藏播放控制"
   }
 }
