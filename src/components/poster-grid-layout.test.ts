@@ -15,10 +15,10 @@ test("desktop grids add columns instead of stretching cards beyond the poster ba
   expect(Math.round(ultrawide.cardWidth ?? 0)).toBe(127);
 });
 
-test("a short desktop subject keeps its items in a compact centered row", () => {
-  const metrics = posterGridMetrics(1016, 4, "desktop", desktop, 12, 4);
-  expect(metrics.columns).toBe(4);
-  expect(Math.round(metrics.cardWidth ?? 0)).toBe(151);
+test("a short desktop subject keeps the full grid columns so rows align left and wrap", () => {
+  const full = posterGridMetrics(1016, 4, "desktop", desktop);
+  expect(full.columns).toBe(7);
+  expect(Math.round(full.cardWidth ?? 0)).toBe(135);
 });
 
 test("TV grids also keep cards near the TV poster size", () => {

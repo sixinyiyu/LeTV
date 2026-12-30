@@ -1,7 +1,8 @@
 // Responsive metrics for a media-section poster grid.
 // - Phone/tablet: never overflow the available width; shrink the declared columns when needed.
 // - Desktop/TV: keep cards near the form factor's base poster size. Wide windows gain columns
-//   instead of stretching a few cards into oversized artwork; short rows are centered by the view.
+//   instead of stretching a few cards into oversized artwork; rows always start from the left
+//   and wrap after the computed column count.
 // A zero width means the grid has not been measured yet, so the caller keeps the fixed fallback.
 export type PosterGridForm = "phone" | "tablet" | "desktop" | "tv";
 
@@ -27,7 +28,6 @@ export function posterGridMetrics(
   form: PosterGridForm,
   poster: PosterGridSize,
   gap = POSTER_GRID_GAP,
-  itemCount = Number.POSITIVE_INFINITY,
 ): PosterGridMetrics {
   const wanted = Math.max(1, Math.floor(columns));
   if (width <= 0) return { columns: wanted, cardWidth: null };
@@ -40,10 +40,7 @@ export function posterGridMetrics(
   }
   const base = poster.w;
   const fit = Math.max(1, Math.floor((available + gap) / (base + gap)));
-  let next = Math.max(wanted, fit);
-  // A short row keeps only as many columns as it has items; the view centers it so the empty
-  // space is balanced instead of forcing those few cards to stretch across the whole row.
-  if (itemCount > 0 && Number.isFinite(itemCount)) next = Math.min(next, Math.max(1, Math.floor(itemCount)));
+  const next = Math.max(wanted, fit);
   const computed = (available - gap * (next - 1)) / next;
   return { columns: next, cardWidth: Math.max(1, Math.min(computed, base * DESKTOP_MAX_CARD_SCALE)) };
 }

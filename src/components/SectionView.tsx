@@ -385,13 +385,12 @@ function chunkRows<T>(items: T[], cols: number): T[][] {
 /**
  * Poster grid used by the `row1`..`row4` and `list` layouts. `list` / `row1` stay one fixed column;
  * the other grids measure their container: phones/tablets shrink to fit, while desktop/TV rows
- * stretch to fill the available width (and gain columns when cards would become oversized).
+ * keep cards near the poster base size, start from the left and wrap after the computed columns.
  */
 function MediaGrid(props: { media: Media[]; cols: number; layout: Section["layout"]; ranked?: boolean; onPress?: (media: Media) => void }) {
   const width = signal(0);
   const adaptive = () => props.layout === "row2" || props.layout === "row3" || props.layout === "row4";
-  const metrics = () =>
-    posterGridMetrics(width(), props.cols, formFactor(), posterSize(), POSTER_GRID_GAP, props.media.length);
+  const metrics = () => posterGridMetrics(width(), props.cols, formFactor(), posterSize(), POSTER_GRID_GAP);
   const columns = () => (adaptive() ? metrics().columns : props.cols);
   const cardWidth = () => (adaptive() ? metrics().cardWidth ?? undefined : undefined);
   const rows = () => chunkRows(props.media, columns());
@@ -399,7 +398,7 @@ function MediaGrid(props: { media: Media[]; cols: number; layout: Section["layou
     <View class={`flex-col ${GAP.element}`} onLayout={({ bounds }) => width.set(bounds.size.width)}>
       <Each of={rows()} key="index">
         {(row, rowIndex) => (
-          <View class={`flex-row items-start ${adaptive() ? "justify-center" : ""} ${GAP.element}`}>
+          <View class={`flex-row items-start ${GAP.element}`}>
             <Each of={row()} key={(item) => item.id}>
               {(item, index) => {
                 const offset = () => rowIndex() * columns() + index();
@@ -493,14 +492,14 @@ function MusicGrid(props: {
   const width = signal(0);
   const metrics = () => {
     const base = posterSize().w;
-    return posterGridMetrics(width(), props.cols, formFactor(), { w: base, h: base }, POSTER_GRID_GAP, props.items.length);
+    return posterGridMetrics(width(), props.cols, formFactor(), { w: base, h: base }, POSTER_GRID_GAP);
   };
   const rows = () => chunkRows(props.items, metrics().columns);
   return (
     <View class={`flex-col ${GAP.element}`} onLayout={({ bounds }) => width.set(bounds.size.width)}>
       <Each of={rows()} key="index">
         {(row, rowIndex) => (
-          <View class={`flex-row items-start justify-center ${GAP.element}`}>
+          <View class={`flex-row items-start ${GAP.element}`}>
             <Each of={row()} key={(item) => item.id}>
               {(item, index) => {
                 const offset = () => rowIndex() * metrics().columns + index();
