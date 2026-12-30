@@ -20,9 +20,9 @@ test("imports an aggregate live source using each item name", async () => {
   await app.press("role:tab[设置]");
   await app.waitFor("设置");
   await app.press("直播源");
-  await app.waitFor("导入聚合直播源");
-  await app.type("text:聚合直播源 JSON 地址", aggregateUrl);
-  await app.press("导入聚合源");
+  await app.waitFor("添加直播源");
+  await app.type("text:直播源地址（如 https://example.com/tv.m3u 或 iptv.txt）", aggregateUrl);
+  await app.press("解析 / 导入");
   await app.waitFor("聚合导入完成：新增 1 个直播源，跳过重复 0 个，失败 0 个");
   await app.waitFor("演示直播源");
   const sources = JSON.parse(app.storage()["letv.live-sources.v1"] ?? "[]");
@@ -53,9 +53,9 @@ test("imports an aggregate music source, installs its plugin and uses each item 
   await app.waitFor("首页");
   await app.press("role:tab[音乐]");
   await app.press("role:button[音乐源设置] >> nth=0");
-  await app.waitFor("导入聚合音乐源");
-  await app.type("text:聚合音乐源 JSON 地址", aggregateUrl);
-  await app.press("导入聚合源");
+  await app.waitFor("添加音乐源");
+  await app.type("text:聚合音乐源 JSON 地址（留空添加单个音乐源）", aggregateUrl);
+  await app.press("解析 / 导入");
   await app.waitFor("聚合导入完成：新增 1 个音乐源，跳过重复 0 个，需配置 0 个，失败 0 个");
   await app.waitFor("演示音乐源");
   const sources = JSON.parse(app.storage()["letv.music-sources.v1"] ?? "[]");
@@ -114,9 +114,9 @@ test("regular live source form detects an aggregate JSON URL and imports its ite
   await app.press("role:tab[设置]");
   await app.waitFor("设置");
   await app.press("直播源");
-  await app.waitFor("导入聚合直播源");
+  await app.waitFor("添加直播源");
   await app.type("text:直播源地址（如 https://example.com/tv.m3u 或 iptv.txt）", aggregateUrl);
-  await app.press("解析并预览");
+  await app.press("解析 / 导入");
   await app.waitFor("聚合导入完成：新增 1 个直播源，跳过重复 0 个，失败 0 个");
   await app.waitFor("演示聚合直播源");
   const sources = JSON.parse(app.storage()["letv.live-sources.v1"] ?? "[]");

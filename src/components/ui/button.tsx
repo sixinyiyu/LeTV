@@ -195,6 +195,8 @@ export function IconButton(props: {
   /** Optional richer desktop tooltip text (defaults to `label`, keeping `accessibilityLabel` concise). */
   tooltipText?: string;
   onPress: () => void;
+  /** A press held for about half a second; suppresses the normal press on release (e.g. TV remote fast-seek). */
+  onLongPress?: () => void;
   variant?: IconButtonVariant;
   size?: ButtonSize;
   /** The icon's tone, white by default, with highlight for states such as favorited. */
@@ -207,6 +209,30 @@ export function IconButton(props: {
   const showBusy = busyIndicator(props);
   const variant = () => props.variant ?? "ghost";
   const size = () => ICON_BUTTON_SIZE[props.size ?? "md"];
+  let longPressTimer: ReturnType<typeof setTimeout> | null = null;
+  let longPressInterval: ReturnType<typeof setInterval> | null = null;
+  let longPressFired = false;
+  const cancelLongPress = () => {
+    if (longPressTimer !== null) {
+      clearTimeout(longPressTimer);
+      longPressTimer = null;
+    }
+    if (longPressInterval !== null) {
+      clearInterval(longPressInterval);
+      longPressInterval = null;
+    }
+  };
+  const startLongPress = () => {
+    if (props.disabled || props.busy || !props.onLongPress) return;
+    longPressFired = false;
+    cancelLongPress();
+    longPressTimer = setTimeout(() => {
+      longPressTimer = null;
+      longPressFired = true;
+      props.onLongPress?.();
+      longPressInterval = setInterval(() => props.onLongPress?.(), 500);
+    }, 450);
+  };
   return (
     <BaseButton
       disabled={props.disabled}
@@ -220,7 +246,16 @@ export function IconButton(props: {
         ) : undefined
       }
       hitSlop={touchSlop(size().height)}
-      onPress={() => !props.busy && props.onPress()}
+      onPress={() => {
+        cancelLongPress();
+        if (longPressFired) {
+          longPressFired = false;
+          return;
+        }
+        if (!props.busy) props.onPress();
+      }}
+      onPressDown={startLongPress}
+      onPressUp={cancelLongPress}
       class={`items-center justify-center rounded-full ${focusRingClass()} disabled:opacity-40 ${variant() === "glass" ? glassSurfaceClass() : ""} ${ICON_FRAME[variant()]} ${size().frame} ${props.class ?? ""}`}
       style={buttonSurfaceStyle(variant() === "glass")}
       activeStyle={buttonActiveStyle(variant() === "glass")}

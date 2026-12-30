@@ -230,3 +230,232 @@ test("Le优选 uses a reserved home channel for 首页 without duplicating it in
   await app.waitFor("普通专题");
   expect(app.shows("普通电影")).toBe(true);
 });
+
+test("Le优选 falls back to a configured music source when a direct music URL fails", async () => {
+  const pluginSource = [
+    "// ==LeTVPlugin==",
+    "// {",
+    '//   "id": "demo-music",',
+    '//   "name": "演示音乐",',
+    '//   "version": 1,',
+    '//   "api": 2,',
+    '//   "provides": ["music"]',
+    "// }",
+    "// ==/LeTVPlugin==",
+    "export const music = {",
+    "  search(keyword) {",
+    "    if (!keyword) return { items: [], hasMore: false };",
+    "    return { items: [{ id: 'track-1', title: 'Dancing Queen', artist: 'ABBA', album: 'Arrival', extra: { cid: 1 } }], hasMore: false };",
+    "  },",
+    "  getMediaSource() { return { url: 'https://music.example.com/source.mp3', headers: {} }; },",
+    "  getLyric() { return { rawLrc: '[00:10.00]You can dance' }; },",
+    "};",
+  ].join("\n");
+  const document = {
+    schema: "letv.curated/v1",
+    name: "Le优选演示",
+    channels: [
+      {
+        id: "home",
+        title: "首页",
+        subjects: [
+          {
+            id: "classic-music",
+            title: "欧美经典音乐",
+            type: "grid",
+            columns: 4,
+            widgets: [{ id: "music-widget", widgetType: "music", itemIds: ["music-one"] }],
+          },
+        ],
+      },
+    ],
+    items: [
+      {
+        id: "music-one",
+        kind: "music",
+        title: "Dancing Queen",
+        artist: "ABBA",
+        album: "Arrival",
+        url: "https://music.example.com/dancing-queen.mp3",
+      },
+    ],
+  };
+  const fallbackUrl = `${CURATED_URL}?fallback=1`;
+  const app = await open("../App.tsx", {
+    locale: "zh-CN",
+    storage: {
+      "letv.plugin-home-catalog.v1": '"curated"',
+      "letv.plugin-configs.v1": JSON.stringify({ curated: { url: fallbackUrl } }),
+      "letv.plugins.v1": JSON.stringify({
+        "demo-music": { source: pluginSource, installedAt: 1 },
+      }),
+      "letv.music-sources.v1": JSON.stringify([
+        { id: "demo-source", pluginId: "demo-music", name: "演示音乐", config: {}, addedAt: 1 },
+      ]),
+    },
+    network: { [`GET ${fallbackUrl}`]: { body: document } },
+    width: 1200,
+    height: 1600,
+  });
+  await app.waitFor("欧美经典音乐");
+  await app.press("Dancing Queen");
+  await app.waitFor("正在播放");
+  expect(app.shows("Dancing Queen")).toBe(true);
+  expect(app.shows("演示音乐")).toBe(false);
+
+  await app.nativeEvent("id:music-player-native", "error", { message: "boom" });
+  await app.waitFor("演示音乐");
+  expect(app.shows("Dancing Queen")).toBe(true);
+});
+
+test("Le优选 shows name initials for cast without avatars and live channels without logos", async () => {
+  const document = {
+    schema: "letv.curated/v1",
+    name: "Le优选演示",
+    channels: [
+      {
+        id: "home",
+        title: "首页",
+        subjects: [
+          {
+            id: "demo-movie-subject",
+            title: "演示电影专题",
+            type: "grid",
+            columns: 4,
+            widgets: [{ id: "movie-widget", widgetType: "movie", itemIds: ["movie-one"] }],
+          },
+          {
+            id: "demo-live-subject",
+            title: "演示直播专题",
+            type: "grid",
+            columns: 4,
+            widgets: [{ id: "live-widget", widgetType: "live", itemIds: ["live-one"] }],
+          },
+        ],
+      },
+    ],
+    items: [
+      {
+        id: "movie-one",
+        kind: "movie",
+        title: "演示电影",
+        directors: [{ name: "宫崎骏" }],
+        cast: [{ name: "汤姆·汉克斯" }],
+      },
+      {
+        id: "live-one",
+        kind: "live",
+        title: "湖南卫视",
+        group: "卫视",
+        streams: [{ name: "线路1", url: "https://live.example.com/hunan.m3u8" }],
+      },
+    ],
+  };
+  const fallbackUrl = `${CURATED_URL}?initials=1`;
+  const app = await open("../App.tsx", {
+    locale: "zh-CN",
+    storage: {
+      "letv.plugin-home-catalog.v1": '"curated"',
+      "letv.plugin-configs.v1": JSON.stringify({ curated: { url: fallbackUrl } }),
+    },
+    network: { [`GET ${fallbackUrl}`]: { body: document } },
+    width: 1200,
+    height: 2400,
+  });
+  await app.waitFor("演示直播专题");
+  const homeTexts = app.texts();
+  expect(homeTexts.includes("湖南")).toBe(true);
+  expect(homeTexts.includes("湖南卫视")).toBe(true);
+
+  await app.press("演示电影");
+  await app.waitFor("演职员");
+  const detailTexts = app.texts();
+  expect(detailTexts.includes("宫崎")).toBe(true);
+  expect(detailTexts.includes("汤姆")).toBe(true);
+  expect(detailTexts.includes("汤姆·汉克斯")).toBe(true);
+});
+
+const PLAYER_DOCUMENT = {
+  schema: "letv.curated/v1",
+  name: "Le优选演示",
+  channels: [
+    {
+      id: "home",
+      title: "首页",
+      subjects: [
+        {
+          id: "player-subject",
+          title: "演示影视专题",
+          type: "grid",
+          columns: 4,
+          widgets: [{ id: "player-widget", widgetType: "movie", itemIds: ["played-movie"] }],
+        },
+      ],
+    },
+  ],
+  items: [
+    {
+      id: "played-movie",
+      kind: "movie",
+      title: "可拖动视频",
+      playurl: "https://media.example.com/played-movie.m3u8",
+    },
+  ],
+};
+
+test("video player seeks when dragging the progress slider", async () => {
+  const url = `${CURATED_URL}?player-drag=1`;
+  const app = await open("../App.tsx", {
+    locale: "zh-CN",
+    storage: {
+      "letv.plugin-home-catalog.v1": '"curated"',
+      "letv.plugin-configs.v1": JSON.stringify({ curated: { url } }),
+    },
+    network: { [`GET ${url}`]: { body: PLAYER_DOCUMENT } },
+    width: 1200,
+    height: 1600,
+  });
+  await app.waitFor("可拖动视频");
+  await app.press("可拖动视频");
+  await app.waitFor("id:video-progress");
+  await app.nativeEvent("id:player-native", "load", {});
+  await app.nativeEvent("id:player-native", "progress", { currentTime: 60, duration: 300 });
+  expect(app.shows("01:00")).toBe(true);
+  expect(app.count("id:video-progress")).toBe(1);
+
+  expect(app.enabled("role:button[+10s]")).toBe(true);
+  const before = (app.nativeCommands("id:player-native") ?? []).filter((command) => command.name === "seek").length;
+  expect(app.count("role:adjustable[播放进度]")).toBe(1);
+  await app.drag("role:adjustable[播放进度]", { x: 120 });
+  await app.waitUntil(
+    () => (app.nativeCommands("id:player-native") ?? []).filter((command) => command.name === "seek").length > before,
+  );
+  expect(app.shows("01:00")).toBe(false);
+});
+
+test("TV video player long-presses next episode to seek forward", async () => {
+  const url = `${CURATED_URL}?player-tv=1`;
+  const app = await open("../App.tsx", {
+    locale: "zh-CN",
+    storage: {
+      "letv.tv-mode.v1": '"on"',
+      "letv.plugin-home-catalog.v1": '"curated"',
+      "letv.plugin-configs.v1": JSON.stringify({ curated: { url } }),
+    },
+    network: { [`GET ${url}`]: { body: PLAYER_DOCUMENT } },
+    width: 1920,
+    height: 1080,
+  });
+  await app.waitFor("可拖动视频");
+  await app.press("可拖动视频");
+  await app.waitFor("正在播放");
+  await app.nativeEvent("id:player-native", "load", {});
+  await app.nativeEvent("id:player-native", "progress", { currentTime: 60, duration: 300 });
+  expect(app.shows("01:00")).toBe(true);
+  expect(app.count("id:video-progress")).toBe(0);
+
+  await app.waitUntil(() => app.enabled("role:button[下一集]"));
+  await app.longPress("role:button[下一集]");
+  await app.waitFor("01:10");
+  expect(app.shows("01:10")).toBe(true);
+});

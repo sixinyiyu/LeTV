@@ -1,6 +1,7 @@
 // 播放页: wraps the native `tv.player` component, resolves the episode's playback URL (Sources.resolve when
 // needed), shows a minimal control bar (play/pause, seek ±10s, prev/next, playlist) and writes watch history.
 import { computed, effect, lifecycle, List, resource, signal, Text, untracked, View, type NativeComponentRef } from "nsh";
+import { Slider } from "nsh/base";
 import type { MediaSubtitle, PlayMedia } from "tv-player";
 import type { Resolved } from "tv-native";
 import { AppImage } from "../../components/AppImage";
@@ -120,6 +121,8 @@ export function PlayerPage() {
   };
   const buffering = signal(false);
   const error = signal<string | null>(null);
+  /** The playback key the native player has reported loaded; a new episode/media key starts unloaded. */
+  const loadedKey = signal<string | null>(null);
   let fallbacking = false;
   /** A history-replayed URL that fails falls back to normal playback-source matching. */
   const fallbackToMatching = () => {
@@ -144,6 +147,7 @@ export function PlayerPage() {
   });
   const currentTime = signal(0);
   const duration = signal(0);
+  const dragTime = signal<number | null>(null);
   let playerRef: NativeComponentRef | undefined;
   let lastHistorySave = 0;
   const background = signal(false);
@@ -209,10 +213,15 @@ export function PlayerPage() {
     }
   });
 
+  const displayTime = () => {
+    const value = dragTime() ?? currentTime();
+    const total = duration();
+    return total > 0 ? Math.min(Math.max(0, value), total) : Math.max(0, value);
+  };
   const progressPercent = () => {
     const total = duration();
     if (total <= 0) return 0;
-    return Math.min(100, Math.max(0, (currentTime() / total) * 100));
+    return Math.min(100, Math.max(0, (displayTime() / total) * 100));
   };
 
   const saveHistory = (time: number, total: number) => {
@@ -234,17 +243,40 @@ export function PlayerPage() {
     lastHistorySave = time;
   };
 
-  const togglePause = () => paused.set(!paused());
+  const loaded = () => {
+    const key = playbackKey();
+    return key !== null && loadedKey() === key;
+  };
+  const controlsDisabled = () => !loaded() || error() !== null;
+  const canPrev = () => (session()?.index ?? 0) > 0;
+  const canNext = () => {
+    const current = session();
+    return current ? current.index + 1 < current.items.length : false;
+  };
+  const seekDisabled = () => controlsDisabled() || Boolean(item()?.live) || duration() <= 0;
+  const togglePause = () => {
+    if (controlsDisabled()) return;
+    paused.set(!paused());
+  };
+  const seekTo = (value: number) => {
+    if (seekDisabled() || !Number.isFinite(value)) return;
+    const total = duration();
+    const target = Math.max(0, Math.min(total > 0 ? total : value, value));
+    playerRef?.command("seek", target);
+    currentTime.set(target);
+    dragTime.set(null);
+  };
   const seekBy = (offset: number) => {
-    const next = Math.max(0, currentTime() + offset);
-    playerRef?.command("seek", next);
-    currentTime.set(next);
+    if (seekDisabled()) return;
+    seekTo(currentTime() + offset);
   };
   const switchTo = (index: number) => {
     selectPlaybackIndex(index);
     paused.set(false);
     buffering.set(true);
     error.set(null);
+    loadedKey.set(null);
+    dragTime.set(null);
     currentTime.set(0);
     duration.set(0);
     lastHistorySave = 0;
@@ -314,6 +346,7 @@ export function PlayerPage() {
             }
           >
             <NativePlayer
+              testID="player-native"
               ref={(node) => {
                 playerRef = node;
               }}
@@ -323,6 +356,8 @@ export function PlayerPage() {
               rate={rate()}
               resizeMode="fit"
               onLoad={() => {
+                loadedKey.set(playbackKey());
+                buffering.set(false);
                 applyResume();
                 applyRate();
               }}
@@ -331,6 +366,8 @@ export function PlayerPage() {
               onEnd={handleEnd}
               onError={({ message, code }) => {
                 if (background()) return;
+                loadedKey.set(null);
+                dragTime.set(null);
                 if (session()?.fallback) {
                   fallbackToMatching();
                   return;
@@ -428,11 +465,38 @@ export function PlayerPage() {
                   </If>
                   <View class="flex-row items-center gap-3">
                     <Text class="text-[12px] text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
-                      {formatTime(currentTime())}
+                      {formatTime(displayTime())}
                     </Text>
-                    <View class="min-w-0 flex-1 h-1.5 rounded-full bg-foreground/20 overflow-hidden">
-                      <View class="h-full rounded-full bg-primary" style={{ width: `${progressPercent()}%` }} />
-                    </View>
+                    <If
+                      when={!tv()}
+                      else={
+                        <View class="min-w-0 flex-1 h-1.5 rounded-full bg-foreground/20 overflow-hidden">
+                          <View class="h-full rounded-full bg-primary" style={{ width: `${progressPercent()}%` }} />
+                        </View>
+                      }
+                    >
+                      <Slider
+                        testID="video-progress"
+                        value={Math.min(displayTime(), duration() > 0 ? duration() : 1)}
+                        min={0}
+                        max={duration() > 0 ? duration() : 1}
+                        step={1}
+                        disabled={seekDisabled()}
+                        onChange={({ value }) => {
+                          if (typeof value === "number") dragTime.set(value);
+                        }}
+                        onChangeEnd={({ value }) => {
+                          if (typeof value === "number") seekTo(value);
+                          else dragTime.set(null);
+                        }}
+                        accessibilityLabel={t("playback.progress")}
+                        trackClass="h-6 justify-center"
+                        indicatorClass="h-1.5 rounded-full bg-foreground/20"
+                        rangeClass="rounded-full bg-primary"
+                        thumbClass="size-3.5 rounded-full bg-foreground"
+                        class="min-w-0 flex-1"
+                      />
+                    </If>
                     <Text class="text-[12px] text-muted-foreground" style={{ fontVariant: ["tabular-nums"] }}>
                       {formatTime(duration())}
                     </Text>
@@ -455,19 +519,36 @@ export function PlayerPage() {
                       </View>
                     </If>
                     <View class="flex-row items-center justify-center gap-2">
-                      <IconButton icon="skip-back" label={t("playback.prev")} variant="scrim" size={compact() ? "sm" : "md"} onPress={prevEpisode} />
-                      <Button label="-10s" size="sm" variant="secondary" onPress={() => seekBy(-10)} />
+                      <IconButton
+                        icon="skip-back"
+                        label={t("playback.prev")}
+                        variant="scrim"
+                        size={compact() ? "sm" : "md"}
+                        disabled={controlsDisabled() || (!tv() && !canPrev())}
+                        onPress={prevEpisode}
+                        onLongPress={tv() ? () => seekBy(-10) : undefined}
+                      />
+                      <Button label="-10s" size="sm" variant="secondary" disabled={seekDisabled()} onPress={() => seekBy(-10)} />
                       <IconButton
                         icon={paused() ? "play" : "pause"}
                         label={paused() ? t("playback.resume") : t("playback.pause")}
                         variant="glass"
                         size="lg"
                         tone="on-primary"
+                        disabled={controlsDisabled()}
                         class="bg-primary hover:bg-primary/90 active:bg-primary/80"
                         onPress={togglePause}
                       />
-                      <Button label="+10s" size="sm" variant="secondary" onPress={() => seekBy(10)} />
-                      <IconButton icon="skip-forward" label={t("playback.next")} variant="scrim" size={compact() ? "sm" : "md"} onPress={nextEpisode} />
+                      <Button label="+10s" size="sm" variant="secondary" disabled={seekDisabled()} onPress={() => seekBy(10)} />
+                      <IconButton
+                        icon="skip-forward"
+                        label={t("playback.next")}
+                        variant="scrim"
+                        size={compact() ? "sm" : "md"}
+                        disabled={controlsDisabled() || (!tv() && !canNext())}
+                        onPress={nextEpisode}
+                        onLongPress={tv() ? () => seekBy(10) : undefined}
+                      />
                     </View>
                     <If when={!compact()}>
                       <View class="flex-row items-center gap-2">

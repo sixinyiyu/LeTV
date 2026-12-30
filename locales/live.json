@@ -57,8 +57,8 @@
     "zh": "直播源实现不存在或已删除"
   },
   "live.config_hint": {
-    "en": "Fill in a live source address; M3U/IPTV playlists are parsed before saving, and aggregate JSON addresses import every item",
-    "zh": "填写直播源地址，M3U/IPTV 保存前会先解析频道；聚合 JSON 地址会直接导入全部条目"
+    "en": "Enter a live playlist URL (M3U/IPTV) or an aggregate JSON URL; playlists are previewed before saving, while aggregate JSON imports every item directly",
+    "zh": "填写直播源地址（M3U/IPTV）或聚合 JSON 地址；单个地址解析后预览并保存，聚合 JSON 会直接导入全部条目"
   },
   "live.name": {
     "en": "Name",
@@ -73,8 +73,8 @@
     "zh": "请先填写必填项"
   },
   "live.test": {
-    "en": "Parse and preview",
-    "zh": "解析并预览"
+    "en": "Parse / import",
+    "zh": "解析 / 导入"
   },
   "live.parsing": {
     "en": "Parsing…",
@@ -187,30 +187,6 @@
   "live.topic_empty": {
     "en": "No live entries",
     "zh": "没有直播入口"
-  },
-  "live.aggregate_title": {
-    "en": "Import aggregate live sources",
-    "zh": "导入聚合直播源"
-  },
-  "live.aggregate_hint": {
-    "en": "Paste an aggregate JSON (desc + items with name, url and sha256 digest). Each item is added as a live source named by its name field.",
-    "zh": "填写聚合直播源 JSON 地址（desc + items，含 name、url、sha256 摘要）；将按条目 name 添加直播源。"
-  },
-  "live.aggregate_placeholder": {
-    "en": "Aggregate live source JSON URL",
-    "zh": "聚合直播源 JSON 地址"
-  },
-  "live.aggregate_import": {
-    "en": "Import aggregate",
-    "zh": "导入聚合源"
-  },
-  "live.aggregate_importing": {
-    "en": "Importing aggregate…",
-    "zh": "正在导入聚合源…"
-  },
-  "live.aggregate_need_url": {
-    "en": "Enter an aggregate live source URL",
-    "zh": "请填写聚合直播源地址"
   },
   "live.aggregate_failed": {
     "en": "Aggregate import failed: %{reason}",

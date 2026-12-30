@@ -49,7 +49,7 @@ export function isSourceAggregate(raw: unknown): raw is Record<string, unknown> 
   return root !== null && typeof root.desc === "string" && Array.isArray(root.items);
 }
 
-/** Whether an address looks like an aggregate JSON document (used to route the regular live form). */
+/** Whether an address looks like an aggregate JSON document (used to route the regular live/music forms). */
 export function looksLikeAggregateUrl(url: string): boolean {
   const value = url.trim();
   if (!value) return false;

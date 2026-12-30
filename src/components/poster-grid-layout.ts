@@ -1,7 +1,7 @@
 // Responsive metrics for a media-section poster grid.
 // - Phone/tablet: never overflow the available width; shrink the declared columns when needed.
-// - Desktop/TV: stretch the row to fill the available width and add columns when each card would
-//   otherwise grow far beyond the form factor's base poster size.
+// - Desktop/TV: keep cards near the form factor's base poster size. Wide windows gain columns
+//   instead of stretching a few cards into oversized artwork; short rows are centered by the view.
 // A zero width means the grid has not been measured yet, so the caller keeps the fixed fallback.
 export type PosterGridForm = "phone" | "tablet" | "desktop" | "tv";
 
@@ -19,8 +19,7 @@ export interface PosterGridMetrics {
 export const POSTER_GRID_GAP = 12;
 
 const PHONE_TABLET_TARGET_SCALE = 0.9;
-const DESKTOP_MAX_CARD_SCALE = 1.5;
-const DESKTOP_MAX_STRETCH_SCALE = 2.25;
+const DESKTOP_MAX_CARD_SCALE = 1.2;
 
 export function posterGridMetrics(
   width: number,
@@ -39,15 +38,12 @@ export function posterGridMetrics(
     const next = Math.min(wanted, fit);
     return { columns: next, cardWidth: Math.max(1, (available - gap * (next - 1)) / next) };
   }
-  const maxCard = poster.w * DESKTOP_MAX_CARD_SCALE;
-  const fit = Math.max(1, Math.floor((available + gap) / (maxCard + gap)));
+  const base = poster.w;
+  const fit = Math.max(1, Math.floor((available + gap) / (base + gap)));
   let next = Math.max(wanted, fit);
-  // A short subject (for example exactly four items in a five-column window) keeps the requested
-  // columns and stretches, instead of leaving an obvious empty trailing slot, as long as the cards
-  // stay within a sensible maximum size.
-  if (itemCount >= wanted && itemCount < next) {
-    const candidate = (available - gap * (itemCount - 1)) / itemCount;
-    if (candidate <= poster.w * DESKTOP_MAX_STRETCH_SCALE) next = itemCount;
-  }
-  return { columns: next, cardWidth: Math.max(1, (available - gap * (next - 1)) / next) };
+  // A short row keeps only as many columns as it has items; the view centers it so the empty
+  // space is balanced instead of forcing those few cards to stretch across the whole row.
+  if (itemCount > 0 && Number.isFinite(itemCount)) next = Math.min(next, Math.max(1, Math.floor(itemCount)));
+  const computed = (available - gap * (next - 1)) / next;
+  return { columns: next, cardWidth: Math.max(1, Math.min(computed, base * DESKTOP_MAX_CARD_SCALE)) };
 }

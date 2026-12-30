@@ -171,13 +171,24 @@ function StillCard(props: { src: string }) {
 
 function CastCard(props: { person: Person }) {
   const size = () => (formFactor() === "phone" ? 56 : 72);
+  const initials = () => Array.from(props.person.name.trim()).slice(0, 2).join("") || "?";
   return (
     <View class="items-center gap-1" style={{ width: formFactor() === "phone" ? 78 : 96 }}>
       <View
-        class="overflow-hidden items-center justify-center rounded-full bg-secondary"
+        class="overflow-hidden items-center justify-center rounded-full bg-primary/15"
         style={{ width: size(), height: size() }}
       >
-        <If when={props.person.avatar ?? null}>
+        <If
+          when={props.person.avatar ?? null}
+          else={
+            <Text
+              class={`${formFactor() === "phone" ? "text-[18px]" : "text-[22px]"} font-bold text-primary`}
+              accessibilityLabel={props.person.name}
+            >
+              {initials()}
+            </Text>
+          }
+        >
           {(src) => (
             <AppImage
               src={src()}

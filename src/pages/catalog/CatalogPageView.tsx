@@ -3,6 +3,7 @@
 // - template "campaign": banner + countdown + benefits + actions + sections + rules text
 import { computed, effect, openUrl, resource, Scroll, signal, Text, View } from "nsh";
 import { AppImage } from "../../components/AppImage";
+import { EndOfList } from "../../components/EndOfList";
 import type { CatalogPage, LiveChannel, Media, MusicItem } from "tv-native";
 import { SectionBlock } from "../../components/SectionBlock";
 import {
@@ -19,6 +20,7 @@ import {
   type IconName,
   IconButton,
   Spinner,
+  TabBarSpacer,
 } from "../../components/ui";
 import { t } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
@@ -111,7 +113,7 @@ export function CatalogPageView(props: CatalogPageViewProps) {
 
   return (
     <Scroll class="flex-1">
-      <View class={`flex-1 flex-col ${GAP.section} py-4`}>
+      <View class={`flex-1 flex-col ${GAP.section} pt-4 pb-6`}>
         <If when={props.onBack}>
           {(onBack) => (
             <View class={`flex-row items-center gap-2 ${gutterX()}`}>
@@ -298,6 +300,12 @@ export function CatalogPageView(props: CatalogPageViewProps) {
               </If>
             </>
           )}
+        </If>
+        <If when={!!page() && !page.loading() && page.error() === undefined}>
+          <EndOfList />
+        </If>
+        <If when={formFactor() === "phone"}>
+          <TabBarSpacer />
         </If>
       </View>
     </Scroll>

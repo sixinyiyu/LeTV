@@ -14,7 +14,7 @@ import {
   Spinner,
 } from "../../components/ui";
 import { t, uiLanguage } from "../../core/i18n";
-import { errorMessage } from "../../core/lib";
+import { errorMessage, looksLikeAggregateUrl } from "../../core/lib";
 import {
   addMusicSource,
   hasDuplicateMusicSource,
@@ -124,9 +124,7 @@ export function MusicSourcesPage(props: { onBack?: () => void }) {
   const previewCount = signal<number | null>(null);
   const statuses = signal<Record<string, SourceStatus>>({});
   const checking = signal<string | null>(null);
-  const aggregateUrl = signal("");
-  const aggregateBusy = signal(false);
-  const aggregateError = signal<string | null>(null);
+  const address = signal("");
   const aggregateResult = signal<MusicAggregateImportResult | null>(null);
   const wide = () => formFactor() !== "phone";
 
@@ -137,6 +135,7 @@ export function MusicSourcesPage(props: { onBack?: () => void }) {
     previewCount.set(null);
     formError.set(null);
     notice.set(null);
+    aggregateResult.set(null);
   };
 
   const setField = (field: string, value: string) => {
@@ -152,26 +151,55 @@ export function MusicSourcesPage(props: { onBack?: () => void }) {
   }
 
   async function testSource() {
+    const target = address().trim();
     const plugin = chosen();
-    if (!plugin) {
-      formError.set(t("music.choose_plugin"));
-      return;
-    }
-    const config = { ...draft() };
-    if (!configReady(plugin, config)) {
-      formError.set(t("music.need_fields"));
-      return;
-    }
+    let aggregateAttempt = false;
     testing.set(true);
     formError.set(null);
     notice.set(null);
     previewCount.set(null);
+    aggregateResult.set(null);
     try {
+      if (target && looksLikeAggregateUrl(target)) {
+        aggregateAttempt = true;
+        const result = await importMusicAggregate(target, uiLanguage());
+        aggregateResult.set(result);
+        if (result.added > 0) address.set("");
+        return;
+      }
+      if (!plugin) {
+        formError.set(t("music.choose_plugin"));
+        return;
+      }
+      let config = { ...draft() };
+      if (target) {
+        const urlField = (plugin.manifest.fields ?? []).find(
+          (field) => field.name === "url" || field.kind === "url",
+        );
+        if (urlField) {
+          config = { ...config, [urlField.name]: target };
+          declaredDraft.set({ ...draft(), [urlField.name]: target });
+        } else {
+          aggregateAttempt = true;
+          const result = await importMusicAggregate(target, uiLanguage());
+          aggregateResult.set(result);
+          if (result.added > 0) address.set("");
+          return;
+        }
+      }
+      if (!configReady(plugin, config)) {
+        formError.set(t("music.need_fields"));
+        return;
+      }
       await validateMusicSource(plugin, config);
       const page = await searchMusicSource(plugin, config, "周杰伦", 1);
       previewCount.set((page.items ?? []).length);
     } catch (e) {
-      formError.set(t("music.test_failed", { reason: errorMessage(e) }));
+      formError.set(
+        aggregateAttempt
+          ? t("music.aggregate_failed", { reason: errorMessage(e) })
+          : t("music.test_failed", { reason: errorMessage(e) }),
+      );
     } finally {
       testing.set(false);
     }
@@ -226,26 +254,6 @@ export function MusicSourcesPage(props: { onBack?: () => void }) {
       }));
     } finally {
       checking.set(null);
-    }
-  }
-
-  async function importAggregate() {
-    const target = aggregateUrl().trim();
-    if (!target) {
-      aggregateError.set(t("music.aggregate_need_url"));
-      return;
-    }
-    aggregateBusy.set(true);
-    aggregateError.set(null);
-    aggregateResult.set(null);
-    try {
-      const result = await importMusicAggregate(target, uiLanguage());
-      aggregateResult.set(result);
-      if (result.added > 0) aggregateUrl.set("");
-    } catch (e) {
-      aggregateError.set(t("music.aggregate_failed", { reason: errorMessage(e) }));
-    } finally {
-      aggregateBusy.set(false);
     }
   }
 
@@ -390,30 +398,37 @@ export function MusicSourcesPage(props: { onBack?: () => void }) {
 
           {/* add music source */}
           <View class={`${wide() ? "flex-1 min-w-0" : "w-full"} flex-col ${GAP.compact}`}>
-            <Text class="px-1 text-[15px] font-semibold text-muted-foreground">{t("music.aggregate_title")}</Text>
+            <Text class="px-1 text-[15px] font-semibold text-muted-foreground">{t("music.add")}</Text>
             <Card padded>
               <View class={`flex-col ${GAP.element}`}>
-                <Text class="text-[13px] text-muted-foreground">{t("music.aggregate_hint")}</Text>
+                <Text class="text-[13px] text-muted-foreground">{t("music.source_hint")}</Text>
                 <Input
-                  value={aggregateUrl()}
-                  placeholder={t("music.aggregate_placeholder")}
-                  onChange={({ value }) => aggregateUrl.set(value)}
+                  value={address()}
+                  placeholder={t("music.source_placeholder")}
+                  onChange={({ value }) => {
+                    address.set(value);
+                    aggregateResult.set(null);
+                  }}
                   class="w-full rounded-(--radius) bg-secondary px-3 py-3 text-[15px] text-foreground"
                 />
                 <View class="flex-row items-center gap-2">
                   <Button
-                    label={aggregateBusy() ? t("music.aggregate_importing") : t("music.aggregate_import")}
-                    icon="download"
-                    size="sm"
+                    label={testing() ? t("music.parsing") : t("music.parse_import")}
+                    icon="check"
                     variant="secondary"
-                    busy={aggregateBusy()}
-                    onPress={() => void importAggregate()}
+                    busy={testing()}
+                    onPress={() => void testSource()}
                   />
-                  <If when={aggregateBusy()}>
+                  <If when={testing()}>
                     <Spinner size="sm" tone="muted" />
                   </If>
                 </View>
-                <If when={aggregateError()}>{(msg) => <Text class="text-[13px] text-destructive">{msg()}</Text>}</If>
+                <If when={formError()}>
+                  {(error) => <Text class="text-[12px] text-destructive">{error()}</Text>}
+                </If>
+                <If when={notice()}>
+                  {(text) => <Text class="text-[12px] text-highlight">{text()}</Text>}
+                </If>
                 <If when={aggregateResult()}>
                   {(result) => (
                     <Text class="text-[13px] text-foreground">
@@ -426,12 +441,6 @@ export function MusicSourcesPage(props: { onBack?: () => void }) {
                     </Text>
                   )}
                 </If>
-              </View>
-            </Card>
-
-            <Text class="px-1 text-[15px] font-semibold text-muted-foreground">{t("music.add")}</Text>
-            <Card padded>
-              <View class={`flex-col ${GAP.element}`}>
                 <Text class="text-[13px] text-muted-foreground">{t("music.choose_plugin")}</Text>
                 <If when={plugins().length > 0} else={<Empty icon="mic" title={t("music.no_plugins")} />}>
                   <View class="flex-row flex-wrap items-center gap-2">
@@ -475,20 +484,7 @@ export function MusicSourcesPage(props: { onBack?: () => void }) {
                         <Text class="text-[12px] text-highlight">{t("music.test_ok", { count: count() })}</Text>
                       )}
                     </If>
-                    <If when={formError()}>
-                      {(error) => <Text class="text-[12px] text-destructive">{error()}</Text>}
-                    </If>
-                    <If when={notice()}>
-                      {(text) => <Text class="text-[12px] text-highlight">{text()}</Text>}
-                    </If>
                     <View class="flex-row items-center gap-2 pt-1">
-                      <Button
-                        label={testing() ? t("music.testing") : t("music.test")}
-                        icon="check"
-                        variant="secondary"
-                        busy={testing()}
-                        onPress={() => void testSource()}
-                      />
                       <Button
                         label={t("common.save")}
                         icon="plus"

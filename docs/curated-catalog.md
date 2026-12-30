@@ -449,7 +449,7 @@ Catalog
 - `widgetType` 与 `itemIds` 中条目的 `kind` 必须匹配；不匹配或不存在的条目会被忽略。
 - `text` 组件的取值为：`widget.text` 优先；为空时把 `itemIds` 对应条目的 `text` 或 `content` 用空行拼接。取不到任何文字时该组件不显示。
 - `tiles` 组件不依赖 `items`。
-- `live` 组件会忽略 `subject.type`，固定使用直播布局，并按 `subject.columns` 显示列数。
+- `live` 组件会忽略 `subject.type`，固定使用直播布局，并按 `subject.columns` 显示列数；频道没有 `logo` 时用频道名称前两个字作为台标占位。
 - `music` 组件会忽略 `subject.type`，固定使用音乐卡片布局，并按 `subject.columns` 显示列数（建议 4 列）；每张卡片显示封面、曲名、歌手与专辑，点击后直接用条目的 `url` 播放并按专题内顺序播放。
 - 同一 `itemId` 可以在多个组件中出现，顶层 `items` 只需定义一次。
 
@@ -496,6 +496,8 @@ Catalog
 { "name": "David Attenborough", "role": "旁白", "avatar": "https://example.com/avatar.jpg" }
 ```
 
+未提供 `avatar` 时，头像位置用姓名前两个字占位显示。
+
 `seasons` 的有效字段：
 
 | 字段 | 必填 | 说明 |
@@ -519,7 +521,7 @@ Catalog
 | `url` | 是 | 音乐直链地址（MP3 / AAC 等播放器支持的音频格式）；没有合法 `http` / `https` 地址时该条目会被跳过 |
 | `headers` | 否 | 请求头，例如 `Referer`；与 `url` 一起传给播放器 |
 
-- 音乐条目点击后直接进入音频播放页，不经过影视源匹配，也不需要先配置音乐源。
+- 音乐条目点击后直接进入音频播放页，优先使用条目的直链，不需要先配置音乐源；直链播放失败时，若已配置音乐源，会按曲名、歌手、专辑和时长自动匹配音源并切换到匹配结果。
 - 同一 `widgetType=music` 的条目组成播放队列，队列内可切换上一首 / 下一首、调整播放模式。
 - 音乐条目只参与音乐专题与封面卡片展示，不出现在影视搜索结果或影视详情页中。
 

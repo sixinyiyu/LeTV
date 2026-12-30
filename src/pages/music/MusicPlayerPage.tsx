@@ -23,7 +23,9 @@ import {
   MUSIC_QUALITIES,
   fetchLrclibLyrics,
   findMusicSource,
+  matchMusicSources,
   musicMediaSource,
+  musicSources,
   musicPluginOf,
   musicPlaybackModePref,
   musicQualityPref,
@@ -38,7 +40,7 @@ import {
   type MusicQuality,
 } from "../../core/music";
 import { directMusicMedia } from "../../core/music/direct";
-import { musicSession, selectMusicIndex, type MusicPlayItem } from "../../core/music/session";
+import { musicSession, selectMusicIndex, startMusicPlayback, type MusicPlayItem } from "../../core/music/session";
 import { listPlugins } from "../../core/plugins";
 import { nav } from "../../router";
 import { ImmersiveLyrics, MusicLyricsPanel } from "./MusicLyrics";
@@ -129,7 +131,7 @@ function TrackMeta(props: { title: string; artist: string; album: string; source
   );
 }
 
-function ProgressBar(props: { time: number; duration: number; onSeek: (seconds: number) => void }) {
+function ProgressBar(props: { time: number; duration: number; disabled?: boolean; onSeek: (seconds: number) => void }) {
   const max = () => (props.duration > 0 ? props.duration : 1);
   const value = () => Math.min(props.time, max());
   return (
@@ -139,7 +141,7 @@ function ProgressBar(props: { time: number; duration: number; onSeek: (seconds: 
         min={0}
         max={max()}
         step={1}
-        disabled={props.duration <= 0}
+        disabled={props.disabled || props.duration <= 0}
         onChangeEnd={({ value: next }) => {
           if (typeof next === "number") props.onSeek(next);
         }}
@@ -166,6 +168,8 @@ function Transport(props: {
   paused: boolean;
   canPrev: boolean;
   canNext: boolean;
+  canSeek: boolean;
+  disabled: boolean;
   compact: boolean;
   onPrev: () => void;
   onNext: () => void;
@@ -179,26 +183,39 @@ function Transport(props: {
         label={t("music.previous")}
         variant="scrim"
         size={props.compact ? "sm" : "md"}
-        disabled={!props.canPrev}
+        disabled={props.disabled || !props.canPrev}
         onPress={props.onPrev}
       />
-      <Button label={t("music.back_10")} size="sm" variant="secondary" onPress={() => props.onSeekBy(-10)} />
+      <Button
+        label={t("music.back_10")}
+        size="sm"
+        variant="secondary"
+        disabled={props.disabled || !props.canSeek}
+        onPress={() => props.onSeekBy(-10)}
+      />
       <IconButton
         icon={props.paused ? "play" : "pause"}
         label={props.paused ? t("music.play") : t("music.pause")}
         variant="glass"
         size={props.compact ? "md" : "lg"}
         tone="on-primary"
+        disabled={props.disabled}
         class="bg-primary hover:bg-primary/90 active:bg-primary/80"
         onPress={props.onToggle}
       />
-      <Button label={t("music.forward_10")} size="sm" variant="secondary" onPress={() => props.onSeekBy(10)} />
+      <Button
+        label={t("music.forward_10")}
+        size="sm"
+        variant="secondary"
+        disabled={props.disabled || !props.canSeek}
+        onPress={() => props.onSeekBy(10)}
+      />
       <IconButton
         icon="skip-forward"
         label={t("music.next")}
         variant="scrim"
         size={props.compact ? "sm" : "md"}
-        disabled={!props.canNext}
+        disabled={props.disabled || !props.canNext}
         onPress={props.onNext}
       />
     </View>
@@ -226,6 +243,10 @@ export function MusicPlayerPage() {
   const currentTime = signal(0);
   const duration = signal(0);
   const error = signal<string | null>(null);
+  /** The playback key the native player has reported loaded; a new track/quality starts unloaded. */
+  const loadedKey = signal<string | null>(null);
+  const fallbackBusy = signal(false);
+  const fallbackAttempted = signal<string | null>(null);
   let playerRef: NativeComponentRef | undefined;
 
   const playbackKey = () => {
@@ -264,7 +285,9 @@ export function MusicPlayerPage() {
         headers,
         key: `${currentItem.sourceId}:${currentItem.item.id}:${chosenQuality}:${untracked(replayNonce)}`,
         connections: 1,
-        renewable: true,
+        // MusicPage re-resolves the URL on retry; the player has no expiry/renewal callback here, so
+        // keep music on the plain HTTP path instead of the native renewal/transfer path.
+        renewable: false,
         expiresAt,
         subtitles: [],
         live: false,
@@ -327,6 +350,12 @@ export function MusicPlayerPage() {
     if (failed !== undefined && activePlayback() === null) return errorMessage(failed);
     return null;
   };
+  const loaded = () => {
+    const key = playbackKey();
+    return key !== null && loadedKey() === key;
+  };
+  const controlsDisabled = () => !activePlayback() || !loaded() || fallbackBusy() || playbackError() !== null;
+  const seekDisabled = () => controlsDisabled() || duration() <= 0;
 
   const switchTo = (index: number) => {
     pendingSeek.set(null);
@@ -334,8 +363,65 @@ export function MusicPlayerPage() {
     selectMusicIndex(index);
     paused.set(false);
     error.set(null);
+    loadedKey.set(null);
+    fallbackAttempted.set(null);
     currentTime.set(0);
     duration.set(0);
+  };
+
+  /**
+   * A catalog track carries its own direct URL and normally never needs a music source. If that
+   * URL fails (an expired/blocked CDN link, a redirect the player cannot follow), match the track
+   * against the configured music sources and switch the queue to the matched tracks, just like
+   * video playback falls back to source matching.
+   */
+  const fallbackToMusicSources = async () => {
+    const current = untracked(session);
+    const currentItem = untracked(item);
+    if (!current || !currentItem || fallbackBusy()) return;
+    if (!directMusicMedia(currentItem.item)) return;
+    const key = `${currentItem.sourceId}:${currentItem.item.id}`;
+    if (fallbackAttempted() === key) return;
+    fallbackAttempted.set(key);
+    if (musicSources().length === 0) {
+      error.set(t("music.no_sources"));
+      return;
+    }
+    fallbackBusy.set(true);
+    error.set(null);
+    try {
+      const candidates = await matchMusicSources(
+        {
+          title: currentItem.item.title,
+          artist: currentItem.item.artist ?? null,
+          album: currentItem.item.album ?? null,
+          duration: currentItem.item.duration ?? null,
+        },
+        uiLanguage(),
+      );
+      if (candidates.length === 0) {
+        error.set(t("music.match_none"));
+        return;
+      }
+      const queue: MusicPlayItem[] = candidates.map((candidate) => ({
+        sourceId: candidate.sourceId,
+        pluginId: candidate.pluginId,
+        sourceName: candidate.sourceName,
+        item: candidate.item,
+      }));
+      pendingSeek.set(null);
+      pendingPaused.set(null);
+      paused.set(false);
+      loadedKey.set(null);
+      currentTime.set(0);
+      duration.set(0);
+      fallbackAttempted.set(null);
+      startMusicPlayback(currentItem.item.title, queue, 0);
+    } catch (reason) {
+      error.set(t("music.match_failed", { reason: errorMessage(reason) }));
+    } finally {
+      fallbackBusy.set(false);
+    }
   };
 
   const next = () => {
@@ -368,13 +454,17 @@ export function MusicPlayerPage() {
     switchTo(nextIndex);
   };
   const seekTo = (value: number) => {
+    if (seekDisabled()) return;
     if (!Number.isFinite(value) || value < 0) return;
     const target = Math.max(0, Math.min(duration() > 0 ? duration() : value, value));
     playerRef?.command("seek", target);
     currentTime.set(target);
   };
   const seekBy = (offset: number) => seekTo(currentTime() + offset);
-  const togglePlay = () => paused.set(!paused());
+  const togglePlay = () => {
+    if (controlsDisabled()) return;
+    paused.set(!paused());
+  };
 
   const cycleQuality = () => {
     const current = quality();
@@ -456,6 +546,7 @@ export function MusicPlayerPage() {
         {/* Audio-only native surface: kept mounted off-screen so libmpv keeps its audio pipeline. */}
         <View class="absolute inset-0" style={{ opacity: 0, pointerEvents: "none" }}>
           <NativePlayer
+            testID="music-player-native"
             ref={(node) => {
               playerRef = node;
             }}
@@ -464,6 +555,7 @@ export function MusicPlayerPage() {
             muted={muted()}
             resizeMode="fit"
             onLoad={() => {
+              loadedKey.set(playbackKey());
               const restorePaused = pendingPaused();
               pendingPaused.set(null);
               paused.set(restorePaused ?? false);
@@ -483,7 +575,15 @@ export function MusicPlayerPage() {
               if (total > 0) duration.set(total);
             }}
             onEnd={handleEnd}
-            onError={({ message, code }) => error.set(message ?? code ?? t("common.failed"))}
+            onError={({ message, code }) => {
+              const currentItem = item();
+              loadedKey.set(null);
+              if (currentItem && directMusicMedia(currentItem.item)) {
+                void fallbackToMusicSources();
+                return;
+              }
+              error.set(message ?? code ?? t("common.failed"));
+            }}
             class="flex-1"
           />
         </View>
@@ -602,7 +702,7 @@ export function MusicPlayerPage() {
                 </View>
 
                 <View class={`${gutterX()} pb-5 pt-2`}>
-                  <ProgressBar time={currentTime()} duration={duration()} onSeek={seekTo} />
+                  <ProgressBar time={currentTime()} duration={duration()} disabled={controlsDisabled()} onSeek={seekTo} />
                   <If when={wide()}>
                     <View class="flex-row items-center justify-between gap-3 pt-2">
                       <View class="w-[220px] flex-row items-center gap-2">
@@ -626,6 +726,8 @@ export function MusicPlayerPage() {
                           paused={paused()}
                           canPrev={canPrev()}
                           canNext={canNext()}
+                          canSeek={!seekDisabled()}
+                          disabled={controlsDisabled()}
                           compact={false}
                           onPrev={previous}
                           onNext={next}
@@ -660,6 +762,8 @@ export function MusicPlayerPage() {
                         paused={paused()}
                         canPrev={canPrev()}
                         canNext={canNext()}
+                        canSeek={!seekDisabled()}
+                        disabled={controlsDisabled()}
                         compact
                         onPrev={previous}
                         onNext={next}
@@ -697,12 +801,14 @@ export function MusicPlayerPage() {
                     </View>
                   </If>
                   <View class={`${gutterX()} pb-5 pt-2`}>
-                    <ProgressBar time={currentTime()} duration={duration()} onSeek={seekTo} />
+                    <ProgressBar time={currentTime()} duration={duration()} disabled={controlsDisabled()} onSeek={seekTo} />
                     <View class="pt-2">
                       <Transport
                         paused={paused()}
                         canPrev={canPrev()}
                         canNext={canNext()}
+                        canSeek={!seekDisabled()}
+                        disabled={controlsDisabled()}
                         compact={!wide()}
                         onPrev={previous}
                         onNext={next}
@@ -718,6 +824,14 @@ export function MusicPlayerPage() {
         </If>
 
         {/* resolving / playback error overlays */}
+        <If when={fallbackBusy()}>
+          <View class="absolute inset-0 items-center justify-center" style={{ pointerEvents: "none" }}>
+            <View class="flex-row items-center gap-3 rounded-2xl bg-scrim px-5 py-4">
+              <Spinner size="md" tone="on-scrim" />
+              <Text class="text-[15px] text-scrim-foreground">{t("music.matching")}</Text>
+            </View>
+          </View>
+        </If>
         <If when={playbackLoading()}>
           <View class="absolute inset-0 items-center justify-center" style={{ pointerEvents: "none" }}>
             <View class="flex-row items-center gap-3 rounded-2xl bg-scrim px-5 py-4">
@@ -739,6 +853,7 @@ export function MusicPlayerPage() {
                     variant="primary"
                     onPress={() => {
                       error.set(null);
+                      fallbackAttempted.set(null);
                       playback.refetch();
                     }}
                   />

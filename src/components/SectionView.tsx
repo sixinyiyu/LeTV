@@ -302,13 +302,24 @@ function TileChip(props: { tile: Tile; onPress?: () => void }) {
 
 function PersonCard(props: { person: Person }) {
   const avatar = () => (formFactor() === "phone" ? 56 : 72);
+  const initials = () => Array.from(props.person.name.trim()).slice(0, 2).join("") || "?";
   return (
     <View class="items-center gap-1" style={{ width: formFactor() === "phone" ? 76 : 96 }}>
       <View
-        class="overflow-hidden items-center justify-center rounded-full bg-secondary"
+        class="overflow-hidden items-center justify-center rounded-full bg-primary/15"
         style={{ width: avatar(), height: avatar() }}
       >
-        <If when={props.person.avatar ?? null} else={<Icon name="user" size="lg" tone="muted" />}>
+        <If
+          when={props.person.avatar ?? null}
+          else={
+            <Text
+              class={`${formFactor() === "phone" ? "text-[18px]" : "text-[22px]"} font-bold text-primary`}
+              accessibilityLabel={props.person.name}
+            >
+              {initials()}
+            </Text>
+          }
+        >
           {(src) => (
             <AppImage
               src={src()}
@@ -388,7 +399,7 @@ function MediaGrid(props: { media: Media[]; cols: number; layout: Section["layou
     <View class={`flex-col ${GAP.element}`} onLayout={({ bounds }) => width.set(bounds.size.width)}>
       <Each of={rows()} key="index">
         {(row, rowIndex) => (
-          <View class={`flex-row items-start ${GAP.element}`}>
+          <View class={`flex-row items-start ${adaptive() ? "justify-center" : ""} ${GAP.element}`}>
             <Each of={row()} key={(item) => item.id}>
               {(item, index) => {
                 const offset = () => rowIndex() * columns() + index();
@@ -441,6 +452,9 @@ function MusicCard(props: { item: MusicItem; width?: number; onPress?: () => voi
             />
           )}
         </If>
+        <View class="absolute top-1 left-1 rounded-full bg-scrim/75 px-1.5 py-0.5">
+          <Text class="text-[10px] font-bold text-primary">{t("music.title")}</Text>
+        </View>
         <If when={props.item.duration ?? null}>
           {(seconds) => (
             <View class="absolute bottom-1 right-1 rounded bg-scrim/75 px-1.5 py-0.5">
@@ -486,7 +500,7 @@ function MusicGrid(props: {
     <View class={`flex-col ${GAP.element}`} onLayout={({ bounds }) => width.set(bounds.size.width)}>
       <Each of={rows()} key="index">
         {(row, rowIndex) => (
-          <View class={`flex-row items-start ${GAP.element}`}>
+          <View class={`flex-row items-start justify-center ${GAP.element}`}>
             <Each of={row()} key={(item) => item.id}>
               {(item, index) => {
                 const offset = () => rowIndex() * metrics().columns + index();
@@ -507,10 +521,14 @@ function MusicGrid(props: {
 }
 
 function LiveCard(props: { channel: LiveChannel; onPress?: () => void }) {
+  const initials = () => Array.from(props.channel.name.trim()).slice(0, 2).join("") || "?";
   const body = (
     <View class="flex-row items-center gap-3 rounded-(--radius) bg-secondary p-3">
-      <View class="size-11 overflow-hidden items-center justify-center rounded-full bg-background">
-        <If when={props.channel.logo ?? null} else={<Icon name="globe" size="md" tone="muted" />}>
+      <View class="size-11 overflow-hidden items-center justify-center rounded-[10px] bg-primary/15">
+        <If
+          when={props.channel.logo ?? null}
+          else={<Text class="text-[11px] font-bold text-primary">{initials()}</Text>}
+        >
           {(src) => (
             <AppImage src={src()} style={{ objectFit: "cover" }} class="w-full h-full" accessibilityLabel={props.channel.name} />
           )}
