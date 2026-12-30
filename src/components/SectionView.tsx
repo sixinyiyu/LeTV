@@ -1,11 +1,12 @@
 // Renders one normalized catalog `Section` with the layout its plugin chose. Sizes follow the active form
 // factor (TV 10-foot, desktop, tablet, phone); cards are Pressable so the TV remote can focus them.
 import { Scroll, signal, Text, View } from "nsh";
-import type { Fact, LiveChannel, Media, Person, Section, Tile } from "tv-native";
+import type { Fact, LiveChannel, Media, MusicItem, Person, Section, Tile } from "tv-native";
 import { t } from "../core/i18n";
 import { sectionShowsSeeAll } from "../core/plugins/section-content";
 import { AppImage } from "./AppImage";
-import { MediaPoster, mediaMeta } from "./MediaPoster";
+import { MediaPoster, mediaMeta, posterSize } from "./MediaPoster";
+import { POSTER_GRID_GAP, posterGridMetrics } from "./poster-grid-layout";
 import {
   Card,
   formFactor,
@@ -27,6 +28,8 @@ export interface SectionViewProps {
   onPlayMedia?: (media: Media) => void;
   /** Plays a live channel from a `live` section. */
   onPlayLive?: (channel: LiveChannel) => void;
+  /** Plays a track from a `music` section with its surrounding queue. */
+  onPlayMusic?: (item: MusicItem, queue: MusicItem[], index: number) => void;
   /** Opens a declarative catalog page (`Tile.page`, e.g. a topic or campaign page). */
   onOpenPage?: (pageId: string, title: string) => void;
 }
@@ -368,19 +371,29 @@ function chunkRows<T>(items: T[], cols: number): T[][] {
   return rows;
 }
 
-/** Fixed-column poster grid used by the `row-1`..`row-4` and `list` layouts. */
-function MediaGrid(props: { media: Media[]; cols: number; ranked?: boolean; onPress?: (media: Media) => void }) {
-  const rows = () => chunkRows(props.media, props.cols);
+/**
+ * Poster grid used by the `row1`..`row4` and `list` layouts. `list` / `row1` stay one fixed column;
+ * the other grids measure their container: phones/tablets shrink to fit, while desktop/TV rows
+ * stretch to fill the available width (and gain columns when cards would become oversized).
+ */
+function MediaGrid(props: { media: Media[]; cols: number; layout: Section["layout"]; ranked?: boolean; onPress?: (media: Media) => void }) {
+  const width = signal(0);
+  const adaptive = () => props.layout === "row2" || props.layout === "row3" || props.layout === "row4";
+  const metrics = () =>
+    posterGridMetrics(width(), props.cols, formFactor(), posterSize(), POSTER_GRID_GAP, props.media.length);
+  const columns = () => (adaptive() ? metrics().columns : props.cols);
+  const cardWidth = () => (adaptive() ? metrics().cardWidth ?? undefined : undefined);
+  const rows = () => chunkRows(props.media, columns());
   return (
-    <View class={`flex-col ${GAP.element}`}>
+    <View class={`flex-col ${GAP.element}`} onLayout={({ bounds }) => width.set(bounds.size.width)}>
       <Each of={rows()} key="index">
         {(row, rowIndex) => (
           <View class={`flex-row items-start ${GAP.element}`}>
             <Each of={row()} key={(item) => item.id}>
               {(item, index) => {
-                const offset = () => rowIndex() * props.cols + index();
+                const offset = () => rowIndex() * columns() + index();
                 const body = (
-                  <MediaPoster media={item()} rank={props.ranked ? offset() + 1 : undefined} />
+                  <MediaPoster media={item()} width={cardWidth()} rank={props.ranked ? offset() + 1 : undefined} />
                 );
                 return props.onPress ? (
                   <Pressable onPress={() => props.onPress?.(item())} accessibilityLabel={item().title} class="rounded-(--radius)">
@@ -388,6 +401,101 @@ function MediaGrid(props: { media: Media[]; cols: number; ranked?: boolean; onPr
                   </Pressable>
                 ) : (
                   body
+                );
+              }}
+            </Each>
+          </View>
+        )}
+      </Each>
+    </View>
+  );
+}
+
+function formatMusicDuration(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const minutes = Math.floor(total / 60);
+  const rest = total % 60;
+  return `${minutes}:${String(rest).padStart(2, "0")}`;
+}
+
+function musicMeta(item: MusicItem): string {
+  return [item.artist, item.album].map((value) => value?.trim()).filter(Boolean).join(" · ");
+}
+
+function MusicCard(props: { item: MusicItem; width?: number; onPress?: () => void }) {
+  const size = () => posterSize();
+  const width = () => props.width ?? size().w;
+  const body = (
+    <View class="shrink-0" style={{ width: width() }}>
+      <View
+        class="relative overflow-hidden items-center justify-center rounded-(--radius) bg-secondary"
+        style={{ width: width(), height: width() }}
+      >
+        <If when={props.item.artwork ?? null} else={<Icon name="music" size="lg" tone="muted" />}>
+          {(src) => (
+            <AppImage
+              src={src()}
+              style={{ objectFit: "cover" }}
+              class="w-full h-full"
+              accessibilityLabel={props.item.title}
+            />
+          )}
+        </If>
+        <If when={props.item.duration ?? null}>
+          {(seconds) => (
+            <View class="absolute bottom-1 right-1 rounded bg-scrim/75 px-1.5 py-0.5">
+              <Text class="text-[10px] text-foreground">{formatMusicDuration(seconds())}</Text>
+            </View>
+          )}
+        </If>
+      </View>
+      <Text class="mt-1.5 font-semibold text-foreground line-clamp-2" style={{ fontSize: size().title }}>
+        {props.item.title}
+      </Text>
+      <If when={musicMeta(props.item)}>
+        {(meta) => (
+          <Text class="text-muted-foreground line-clamp-1" style={{ fontSize: size().sub }}>
+            {meta()}
+          </Text>
+        )}
+      </If>
+    </View>
+  );
+  return props.onPress ? (
+    <Pressable onPress={props.onPress} accessibilityLabel={props.item.title} class="rounded-(--radius)">
+      {body}
+    </Pressable>
+  ) : (
+    body
+  );
+}
+
+/** Square cover grid for a `music` section; cards stretch to fill the container like poster grids. */
+function MusicGrid(props: {
+  items: MusicItem[];
+  cols: number;
+  onPlay?: (item: MusicItem, queue: MusicItem[], index: number) => void;
+}) {
+  const width = signal(0);
+  const metrics = () => {
+    const base = posterSize().w;
+    return posterGridMetrics(width(), props.cols, formFactor(), { w: base, h: base }, POSTER_GRID_GAP, props.items.length);
+  };
+  const rows = () => chunkRows(props.items, metrics().columns);
+  return (
+    <View class={`flex-col ${GAP.element}`} onLayout={({ bounds }) => width.set(bounds.size.width)}>
+      <Each of={rows()} key="index">
+        {(row, rowIndex) => (
+          <View class={`flex-row items-start ${GAP.element}`}>
+            <Each of={row()} key={(item) => item.id}>
+              {(item, index) => {
+                const offset = () => rowIndex() * metrics().columns + index();
+                return (
+                  <MusicCard
+                    item={item()}
+                    width={metrics().cardWidth ?? undefined}
+                    onPress={props.onPlay ? () => props.onPlay?.(item(), props.items, offset()) : undefined}
+                  />
                 );
               }}
             </Each>
@@ -550,8 +658,17 @@ export function SectionView(props: SectionViewProps) {
         <MediaGrid
           media={props.section.media}
           cols={gridCols()}
+          layout={props.section.layout}
           ranked={props.section.ranked}
           onPress={rowPress()}
+        />
+      </If>
+
+      <If when={props.section.layout === "music"}>
+        <MusicGrid
+          items={props.section.music}
+          cols={props.section.columns ?? 4}
+          onPlay={props.onPlayMusic}
         />
       </If>
 

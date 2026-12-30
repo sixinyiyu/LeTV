@@ -153,12 +153,20 @@ export function ChannelsPage(props: { onBack?: () => void }) {
               <Text class="px-1 text-[15px] font-semibold text-muted-foreground">{t("channels.manage")}</Text>
               <Text class="px-1 text-[12px] text-muted-foreground">{t("channels.manage_hint")}</Text>
               <Card padded>
-                <If
-                  when={allChannels().length > 0}
-                  else={<Text class="text-[13px] text-muted-foreground">{t("channels.no_channels")}</Text>}
-                >
-                  <View class={`flex-col ${GAP.compact}`}>
-                    <Each of={allChannels()} key={(channel) => channel.id}>
+                <View class={`flex-col ${GAP.compact}`}>
+                  <View class="flex-row items-center gap-3 py-1">
+                    <View class="min-w-0 flex-1 flex-col gap-0.5">
+                      <Text class="text-[15px] font-medium text-foreground">{t("main.home")}</Text>
+                      <Text class="text-[12px] text-muted-foreground">{t("channels.home_fixed_hint")}</Text>
+                    </View>
+                    <Badge label={t("plugins.enabled")} variant="success" />
+                  </View>
+                  <If
+                    when={allChannels().length > 0}
+                    else={<Text class="text-[13px] text-muted-foreground">{t("channels.no_channels")}</Text>}
+                  >
+                    <View class={`flex-col ${GAP.compact}`}>
+                      <Each of={allChannels()} key={(channel) => channel.id}>
                       {(channel) => {
                         const enabled = () => !isChannelDisabled(channel().id);
                         return (
@@ -173,9 +181,10 @@ export function ChannelsPage(props: { onBack?: () => void }) {
                           </View>
                         );
                       }}
-                    </Each>
-                  </View>
-                </If>
+                      </Each>
+                    </View>
+                  </If>
+                </View>
               </Card>
             </View>
           </View>

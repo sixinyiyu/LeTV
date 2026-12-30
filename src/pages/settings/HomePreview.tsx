@@ -101,6 +101,14 @@ function Thumbnail(props: { section: Section }) {
             </Each>
           </View>
         );
+      case "music":
+        return (
+          <View class="flex-1 flex-row flex-wrap items-start content-start gap-1">
+            <Each of={[0, 1, 2, 3]} key="index">
+              {() => <PosterCell width={(INNER_W - 9) / 4} height={(INNER_W - 9) / 4} />}
+            </Each>
+          </View>
+        );
       case "tiles":
         return (
           <View class="flex-1 flex-row flex-wrap items-center content-center gap-1">
@@ -193,6 +201,8 @@ function layoutLabel(section: Section): string {
       return t("channels.layout.row4");
     case "list":
       return t("channels.layout.list");
+    case "music":
+      return t("channels.layout.music");
     case "live":
       return t("channels.layout.live");
     case "tiles":

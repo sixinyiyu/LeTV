@@ -1,6 +1,14 @@
 // Playback source helpers on top of the plugin registry: which plugins provide `source`, validating
 // a new instance, and turning a stored source record into its plugin info.
 import { TvBox } from "tv-native";
+import {
+  MAX_AGGREGATE_TVBOX_BYTES,
+  fetchAggregateDocument,
+  fetchVerifiedAggregateItem,
+  isSourceAggregate,
+  parseSourceAggregate,
+} from "../lib/aggregate";
+import { errorMessage } from "../lib/error";
 import { validateSourceInstance, type PluginInfo } from "../plugins";
 import { homeCatalogPref, listPlugins, removeHomeCache, setHomeCatalogPref } from "../plugins";
 import { removeHistoryByPlugin } from "../playback/history";
@@ -109,6 +117,11 @@ export interface TvBoxImportResult {
   liveCount: number;
 }
 
+export interface TvBoxSourceImportResult extends TvBoxImportResult {
+  aggregate: boolean;
+  topics: number;
+}
+
 /**
  * Imports a TVBox single/multi-store config: only type 0/1 sites are kept, converted into built-in
  * MacCMS playback sources, and existing sources are skipped by canonical API. Live playlist
@@ -119,6 +132,7 @@ export async function importTvBoxConfig(
   url: string,
   language: string,
   signal?: AbortSignal,
+  displayName?: string,
 ): Promise<TvBoxImportResult> {
   const plugin = sourcePlugins(language).find((entry) => entry.id === "maccms");
   if (!plugin) throw new Error("apple_cms_plugin_missing");
@@ -167,7 +181,7 @@ export async function importTvBoxConfig(
     topicId = existingTopic?.id ?? nextTopicId();
     const topic: TvBoxTopicRecord = {
       id: topicId,
-      name: existingTopic?.name ?? topicNameFromUrl(configUrl),
+      name: existingTopic?.name ?? (displayName?.trim() || topicNameFromUrl(configUrl)),
       configUrl,
       importedAt: Date.now(),
       hasLive,
@@ -187,6 +201,81 @@ export async function importTvBoxConfig(
     topicId,
     hasLive,
     liveCount: lives.length,
+  };
+}
+
+/**
+ * Imports either a single TVBox config or an aggregate TVBox JSON (`desc` + `items`). Aggregate
+ * items are verified against their SHA-256 digest and become topics named after the item.
+ */
+export async function importTvBoxSource(
+  url: string,
+  language: string,
+  signal?: AbortSignal,
+): Promise<TvBoxSourceImportResult> {
+  const direct = await importTvBoxConfig(url, language, signal);
+  const looksLikeEmptyConfig =
+    direct.total === 0 && direct.added === 0 && direct.duplicates === 0 && direct.liveCount === 0 && direct.stores > 0;
+  if (!looksLikeEmptyConfig) {
+    return { ...direct, aggregate: false, topics: direct.topicId ? 1 : 0 };
+  }
+  let raw: unknown;
+  try {
+    raw = await fetchAggregateDocument(url, signal);
+  } catch {
+    return { ...direct, aggregate: false, topics: direct.topicId ? 1 : 0 };
+  }
+  if (!isSourceAggregate(raw)) {
+    return { ...direct, aggregate: false, topics: direct.topicId ? 1 : 0 };
+  }
+  const parsed = parseSourceAggregate(raw, url);
+  if (!parsed.ok) throw new Error("invalid aggregate");
+  const aggregate = parsed.aggregate;
+  const failed: { name: string; reason: string }[] = [];
+  const storeFailures: { url: string; reason: string }[] = [];
+  let added = 0;
+  let duplicates = 0;
+  let skipped = 0;
+  let total = 0;
+  let stores = 0;
+  let liveCount = 0;
+  let hasLive = false;
+  let topics = 0;
+  for (const item of aggregate.items) {
+    if (signal?.aborted) break;
+    try {
+      await fetchVerifiedAggregateItem(item, MAX_AGGREGATE_TVBOX_BYTES, signal);
+      const result = await importTvBoxConfig(item.url, language, signal, item.name);
+      added += result.added;
+      duplicates += result.duplicates;
+      skipped += result.skipped;
+      total += result.total;
+      stores += result.stores;
+      liveCount += result.liveCount;
+      hasLive = hasLive || result.hasLive;
+      if (result.topicId) topics += 1;
+      failed.push(...result.failed);
+      storeFailures.push(...result.storeFailures);
+    } catch (error) {
+      failed.push({ name: item.name, reason: errorMessage(error) });
+    }
+  }
+  if (aggregate.rejected > 0) {
+    failed.push({ name: "invalid item", reason: "invalid aggregate item" });
+  }
+  return {
+    added,
+    duplicates,
+    failed,
+    skipped,
+    total: total + aggregate.rejected,
+    stores,
+    storeFailures,
+    topicId: null,
+    hasLive,
+    liveCount,
+    aggregate: true,
+    topics,
   };
 }
 

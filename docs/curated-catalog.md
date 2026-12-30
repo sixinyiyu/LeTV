@@ -40,7 +40,7 @@ Catalog
   "name": "Le优选示例",
   "version": 1,
   "language": "zh-CN",
-  "description": "电影、电视剧、纪录片与直播频道",
+  "description": "电影、电视剧、纪录片、直播频道与音乐专题",
   "updatedAt": "2026-12-28",
   "channels": [
     {
@@ -148,6 +148,26 @@ Catalog
           ]
         }
       ]
+    },
+    {
+      "id": "music",
+      "title": "音乐",
+      "icon": "music",
+      "subjects": [
+        {
+          "id": "classical",
+          "title": "欧美经典音乐",
+          "type": "grid",
+          "columns": 4,
+          "widgets": [
+            {
+              "id": "w-classical",
+              "widgetType": "music",
+              "itemIds": ["beethoven-5", "clair-de-lune"]
+            }
+          ]
+        }
+      ]
     }
   ],
   "items": [
@@ -227,6 +247,26 @@ Catalog
       "ids": { "douban": "1291561", "tmdb": "129", "imdb": "tt0245429" }
     },
     {
+      "id": "beethoven-5",
+      "kind": "music",
+      "title": "Symphony No. 5 in C minor, 1st movement",
+      "artist": "Ludwig van Beethoven",
+      "album": "Symphony No. 5",
+      "artwork": "https://example.com/music/beethoven.jpg",
+      "duration": "07:20",
+      "url": "https://example.com/music/beethoven-5.mp3"
+    },
+    {
+      "id": "clair-de-lune",
+      "kind": "music",
+      "title": "Clair de Lune",
+      "artist": "Claude Debussy",
+      "album": "Suite Bergamasque",
+      "artwork": "https://example.com/music/debussy.jpg",
+      "url": "https://example.com/music/clair-de-lune.mp3",
+      "headers": { "Referer": "https://example.com/" }
+    },
+    {
       "id": "cctv1",
       "kind": "live",
       "title": "CCTV-1 综合",
@@ -270,6 +310,8 @@ Catalog
 | `backdrop` | 否 | 频道页背景图；仅使用合法的 `http` / `https` 地址 |
 | `subjects` | 是 | 专题列表；过滤后为空时该频道不会出现在菜单中 |
 | `schedule` | 否 | 频道的显示时段（家长模式），格式见下文；不填表示始终显示 |
+
+> 保留频道 `id: "home"`：配置后其专题作为「首页」内容，且不会重复出现在频道菜单；未配置时「首页」回退为第一个可见频道的专题。
 
 ### 家长模式 / 时段显示
 
@@ -352,7 +394,7 @@ Catalog
 | `title` | 是 | 专题标题 |
 | `subtitle` | 否 | 专题副标题；会带入该专题的每个组件区块 |
 | `type` | 否 | 布局类型：`hero` / `grid` / `list`；不填或未知值按 `grid` 处理 |
-| `columns` | 否 | 网格列数 1～4，默认 4；仅 `type=grid` 或未知类型生效，小数会取整，超出范围会收敛到 1～4 |
+| `columns` | 否 | 网格列数 1～4，默认 4；仅 `type=grid` 或未知类型生效，小数会取整，超出范围会收敛到 1～4；桌面/TV 宽屏会自动铺满可用宽度并可能增加列数（`columns` 作为最小列数），手机/平板会按可用宽度收缩以避免溢出 |
 | `ranked` | 否 | `true` 时在可播放布局（`hero` / `grid` / `list`）上显示排名序号；`live` / `text` / `tiles` 不生效 |
 | `widgets` | 是 | 资源组件列表，至少一个有效组件 |
 
@@ -361,7 +403,7 @@ Catalog
 | `type` | 含义 | 布局 |
 |---|---|---|
 | `hero` | 大图焦点 | 单张主视觉，可切换多张 |
-| `grid` | 网格卡片 | 按 `columns` 分列，每行 1～4 个 |
+| `grid` | 网格卡片 | 按 `columns` 分列，每行 1～4 个（宽屏自动扩展，见上） |
 | `list` | 列表 | 纵向紧凑列表 |
 
 `type` 只表达布局语义，**不要把列数写进类型名**。例如一行三列使用：
@@ -375,8 +417,8 @@ Catalog
 ### 单组件与多组件
 
 - **单 widget**：该组件的条目按 `subject.type` 展示；`type=grid` 时按 `subject.columns` 分列。
-- **多 widget**：每个 widget 都是专题内的子块，标题优先取 `widget.title`，为空时使用 `subject.title`；布局沿用 `subject.type` / `subject.columns`，但 `widgetType` 为 `live` / `text` / `tiles` 时会改用对应专用布局。
-- `widgetType=movie` / `tv` 使用 `subject.type`（`hero` / `grid` / `list`）的布局。
+- **多 widget**：每个 widget 都是专题内的子块，标题优先取 `widget.title`，为空时使用 `subject.title`；布局沿用 `subject.type` / `subject.columns`，但 `widgetType` 为 `live` / `music` / `text` / `tiles` 时会改用对应专用布局。
+- `widgetType=movie` / `tv` / `video` 使用 `subject.type`（`hero` / `grid` / `list`）的布局；`video` 可在同一专题中混排电影与剧集。 
 - `subject.ranked: true` 时，仅 `movie` / `tv` 的专题组件显示排名。
 
 ## 6. 资源组件 `widgets[]`
@@ -398,7 +440,9 @@ Catalog
 |---|---|---|
 | `movie` | 电影 | `items` 中 `kind=movie` 的条目 |
 | `tv` | 电视剧 | `items` 中 `kind=tv` 的条目 |
+| `video` | 影视混合 | `items` 中 `kind=movie` 或 `kind=tv` 的条目，按 `itemIds` 顺序混排在同一专题 |
 | `live` | 直播 | `items` 中 `kind=live` 的条目 |
+| `music` | 音乐 | `items` 中 `kind=music` 的条目 |
 | `text` | 文字 | 组件自身的 `text`；未填写时可按 `itemIds` 取条目的 `text` / `content` |
 | `tiles` | 分类入口 | 组件自身的 `tiles` |
 
@@ -406,6 +450,7 @@ Catalog
 - `text` 组件的取值为：`widget.text` 优先；为空时把 `itemIds` 对应条目的 `text` 或 `content` 用空行拼接。取不到任何文字时该组件不显示。
 - `tiles` 组件不依赖 `items`。
 - `live` 组件会忽略 `subject.type`，固定使用直播布局，并按 `subject.columns` 显示列数。
+- `music` 组件会忽略 `subject.type`，固定使用音乐卡片布局，并按 `subject.columns` 显示列数（建议 4 列）；每张卡片显示封面、曲名、歌手与专辑，点击后直接用条目的 `url` 播放并按专题内顺序播放。
 - 同一 `itemId` 可以在多个组件中出现，顶层 `items` 只需定义一次。
 
 ### `tiles` 子项
@@ -432,10 +477,10 @@ Catalog
 
 ### 公共字段
 
-- 必填：`id`、`kind`（`movie` / `tv` / `live`）、`title`。
+- 必填：`id`、`kind`（`movie` / `tv` / `live` / `music`）、`title`。
 - 重复 `id` 只保留第一个；无效条目会被跳过。
 - **这是最小必填集合**：其余字段由后端程序补全，缺失时不应阻塞展示或播放。
-- 没有 `kind=movie/tv` 的 `itemIds` 不会进入普通视频专题；`kind=live` 只用于 `widgetType=live`。
+- 没有 `kind=movie/tv` 的 `itemIds` 不会进入普通视频专题；`kind=live` 只用于 `widgetType=live`，`kind=music` 只用于 `widgetType=music`。
 
 ### 影视条目（`kind = movie | tv`）
 
@@ -462,6 +507,21 @@ Catalog
 | `poster` | 否 | 季海报 |
 
 纪录片、科普、动画仍使用 `movie` / `tv`，通过 `genres`、`badges` 区分，不新增类型。
+
+### 音乐条目（`kind = music`）
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| `artist` | 否 | 歌手 / 演奏者，也兼容 `singer` / `author` |
+| `album` | 否 | 专辑或作品集 |
+| `artwork` | 否 | 封面图片地址；未填时回退使用 `cover` / `poster` / `thumb`，仍为空显示音乐图标 |
+| `duration` | 否 | 时长（秒数，或 `mm:ss` / `hh:mm:ss` 字符串） |
+| `url` | 是 | 音乐直链地址（MP3 / AAC 等播放器支持的音频格式）；没有合法 `http` / `https` 地址时该条目会被跳过 |
+| `headers` | 否 | 请求头，例如 `Referer`；与 `url` 一起传给播放器 |
+
+- 音乐条目点击后直接进入音频播放页，不经过影视源匹配，也不需要先配置音乐源。
+- 同一 `widgetType=music` 的条目组成播放队列，队列内可切换上一首 / 下一首、调整播放模式。
+- 音乐条目只参与音乐专题与封面卡片展示，不出现在影视搜索结果或影视详情页中。
 
 ### 直播条目（`kind = live`）
 
@@ -545,6 +605,7 @@ Catalog
 | 影视条目有 `playurl` / `playlines` | 直接播放；多线路多集进入选集/线路 |
 | 影视条目没有播放地址 | 进入详情页，再按标题匹配影视源 |
 | 直播条目 | 直接播放；多线路可切换 |
+| 音乐条目 | 直接进入音频播放页；专题内条目组成播放队列 |
 | 「查看全部」 | Le优选专题的条目已全部内联展示（`list` 列表布局也不显示），不再显示该入口；`tiles[]` 中的 `list` 分类入口不受影响 |
 
 可选覆盖字段 `action`（不区分大小写）：
@@ -553,7 +614,7 @@ Catalog
 |---|---|
 | `auto`（默认） | 按上表自动判断 |
 | `play` | 有地址时直接播放；没有地址时仍走详情/匹配 |
-| `detail` | 影视条目总是进入详情页（即使有地址）；进入详情页后点击播放仍优先使用自带地址；直播条目不受影响 |
+| `detail` | 影视条目总是进入详情页（即使有地址）；进入详情页后点击播放仍优先使用自带地址；直播条目与音乐条目不受影响 |
 
 ## 11. 后端元数据补全
 
@@ -580,6 +641,6 @@ Catalog
 - `widgets[].itemIds` 中不存在或 `kind` 与 `widgetType` 不一致的条目会被忽略，不会导致整份目录失败。
 - 按 URL 缓存 300 秒；刷新失败时保留上一次成功的缓存。没有单独的“强制刷新”接口时会按 TTL 自动刷新。
 - 列表和搜索分页每页 20 条。
-- `backdrops`、频道 `backdrop` 只保留合法的 `http` / `https` 地址；`poster`、`logo`、`streams[].url` 等 URL 建议统一使用 `http` / `https`，由对应渲染/播放器校验。
+- `backdrops`、频道 `backdrop` 只保留合法的 `http` / `https` 地址；`poster`、`artwork`、`logo`、`streams[].url`、音乐 `url` 等 URL 建议统一使用 `http` / `https`，由对应渲染/播放器校验。
 - 建议限制：JSON ≤ 2MB、条目 ≤ 2000、单字符串 ≤ 4000 字符；这些是后端生成与发布时的建议约束，`curated` Provider 不负责按此截断。
 - `match` 字段当前不生效，后端无需为该字段浪费时间补全；后续若宿主支持，再按新约定写入。

@@ -58,7 +58,9 @@ const NETWORK = {
 test("a music plugin can be installed, added as a source and played with lyrics", async () => {
   const app = await open("../App.tsx", { locale: "zh-CN", network: NETWORK, width: 1200, height: 1800 });
   await app.waitFor("首页");
-  await app.press("role:tab[能力插件]");
+  await app.press("role:tab[设置]");
+  await app.waitFor("设置");
+  await app.press("能力插件");
   await app.waitFor("插件仓库");
 
   await app.type("text:插件仓库地址（index.json）", INDEX_URL);

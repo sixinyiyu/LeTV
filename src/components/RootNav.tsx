@@ -1,5 +1,5 @@
-// Shared top navigation for TV and tablet: LeTV brand, 首页, 直播, the enabled content channels, 我的, and quick
-// entries to plugins/settings. Every item is a Pressable (a focusable button), so the TV remote can drive it.
+// Shared top navigation for TV and tablet: LeTV brand, 首页, 直播, 音乐, the enabled content channels, and quick
+// entries to search/favorites/history/settings. Every item is a Pressable (a focusable button), so the TV remote can drive it.
 import { Text, View } from "nsh";
 import { t } from "../core/i18n";
 import { activeChannel, enabledChannels, rootTab, selectChannel, selectRootTab } from "../core/prefs";
@@ -63,17 +63,11 @@ export function TopNav() {
             />
           )}
         </Each>
-        <NavItem
-          label={t("main.mine")}
-          active={rootTab() === "plugins" || rootTab() === "settings"}
-          onPress={() => selectRootTab("settings")}
-        />
       </View>
       <View class="shrink-0 flex-row items-center gap-2">
         <IconButton icon="search" label={t("search.title")} variant="ghost" onPress={() => selectRootTab("search")} />
         <IconButton icon="heart" label={t("favorites.title")} variant="ghost" onPress={() => selectRootTab("favorites")} />
         <IconButton icon="history" label={t("history.title")} variant="ghost" onPress={() => selectRootTab("history")} />
-        <IconButton icon="grid" label={t("plugins.title")} variant="ghost" onPress={() => selectRootTab("plugins")} />
         <IconButton icon="gear" label={t("settings.title")} variant="ghost" onPress={() => selectRootTab("settings")} />
       </View>
     </View>

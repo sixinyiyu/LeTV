@@ -68,6 +68,10 @@
     "en": "The current resource set declares no channels",
     "zh": "当前资源集没有声明频道"
   },
+  "channels.home_fixed_hint": {
+    "en": "Always shown in the navigation; it cannot be hidden",
+    "zh": "首页固定显示在导航中，不能关闭"
+  },
   "channels.probe": {
     "en": "Empty content detection",
     "zh": "空内容过滤"
@@ -111,6 +115,10 @@
   "channels.layout.list": {
     "en": "Poster list",
     "zh": "列表海报"
+  },
+  "channels.layout.music": {
+    "en": "Music tracks",
+    "zh": "音乐卡片"
   },
   "channels.layout.live": {
     "en": "Live channels",

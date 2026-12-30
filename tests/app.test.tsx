@@ -3,9 +3,10 @@ import { expect, open, test } from "nsh/test";
 test("skeleton app renders the home shell", async () => {
   const app = await open("../App.tsx", { locale: "zh-CN" });
   await app.waitFor("首页");
-  expect(app.count("role:tab")).toBe(5);
+  expect(app.count("role:tab")).toBe(4);
   expect(app.shows("直播")).toBe(true);
   expect(app.shows("音乐")).toBe(true);
+  expect(app.shows("能力插件")).toBe(false);
 });
 
 test("music tab shows the add-music-source empty state", async () => {
@@ -35,12 +36,18 @@ test("TV mode shows the remote-friendly top navigation", async () => {
   const app = await open("../App.tsx", {
     locale: "zh-CN",
     storage: { "letv.tv-mode.v1": '"on"' },
+    width: 1920,
+    height: 1080,
   });
   await app.waitFor("LeTV");
   expect(app.count("role:button[首页]")).toBe(1);
-  expect(app.count("role:button[能力插件]")).toBe(1);
-  await app.press("role:button[能力插件]");
+  expect(app.count("role:button[能力插件]")).toBe(0);
+  await app.press("role:button[设置] >> nth=0");
+  await app.waitFor("设置");
+  await app.press("能力插件 >> nth=0");
   await app.waitFor("插件仓库");
+  await app.press("返回");
+  await app.waitFor("设置");
 });
 
 test("TV top navigation opens settings and the home/channels page", async () => {
@@ -51,7 +58,7 @@ test("TV top navigation opens settings and the home/channels page", async () => 
     height: 1080,
   });
   await app.waitFor("LeTV");
-  await app.press("我的");
+  await app.press("role:button[设置] >> nth=0");
   await app.waitFor("设置");
   await app.press("资源集与频道 >> nth=0");
   await app.waitFor("频道管理");
@@ -74,7 +81,7 @@ test("TV top navigation opens search, history and sources pages", async () => {
   await app.waitFor("还没有观看记录");
   await app.press("返回");
   await app.waitFor("LeTV");
-  await app.press("我的");
+  await app.press("role:button[设置] >> nth=0");
   await app.waitFor("设置");
   await app.press("影视源 >> nth=0");
   await app.waitFor("还没有影视源");

@@ -6,10 +6,20 @@ import {
   type MusicLyric,
   type MusicPage,
   type MusicTopListGroup,
+  type PluginManifest,
   type Resolved,
 } from "tv-native";
-import { createMusicRef, listPlugins, type PluginInfo } from "../plugins";
-import { findMusicSource, musicSources, type MusicSourceRecord } from "./store";
+import { MAX_AGGREGATE_MUSIC_BYTES, fetchSourceAggregate, fetchVerifiedAggregateItem } from "../lib/aggregate";
+import { MAX_SIZE } from "../lib/plugin-source";
+import { errorMessage } from "../lib/error";
+import { createMusicRef, installPluginSource, listPlugins, readPluginManifest, type PluginInfo } from "../plugins";
+import {
+  addMusicSource,
+  findMusicSource,
+  hasDuplicateMusicSource,
+  musicSources,
+  type MusicSourceRecord,
+} from "./store";
 import { fetchLrclibLyrics } from "./lrclib";
 import { parseLyrics } from "./lyrics";
 
@@ -61,6 +71,90 @@ export function musicPlugins(language: string): PluginInfo[] {
 /** The plugin providing a configured music source. */
 export function musicPluginOf(source: MusicSourceRecord, language: string): PluginInfo | null {
   return listPlugins(language).find((plugin) => plugin.id === source.pluginId) ?? null;
+}
+
+export interface MusicAggregateImportResult {
+  total: number;
+  added: number;
+  duplicates: number;
+  needsSetup: number;
+  failed: { name: string; reason: string }[];
+}
+
+function defaultMusicConfig(manifest: PluginManifest): { config: Record<string, string>; ready: boolean } {
+  const config: Record<string, string> = {};
+  let ready = true;
+  for (const field of manifest.fields ?? []) {
+    if (field.kind === "select") config[field.name] = field.options?.[0]?.value ?? "";
+    else if (field.kind === "bool") config[field.name] = "false";
+    else config[field.name] = "";
+    if (!field.optional && !config[field.name].trim()) ready = false;
+  }
+  return { config, ready };
+}
+
+let musicAggregateSeed = 1;
+
+/**
+ * Imports a music aggregate: downloads and verifies each plugin script, installs it from the
+ * aggregate address, then adds a music source named after the entry when its config is usable.
+ */
+export async function importMusicAggregate(
+  url: string,
+  language: string,
+  signal?: AbortSignal,
+): Promise<MusicAggregateImportResult> {
+  const aggregate = await fetchSourceAggregate(url, signal);
+  const failed: { name: string; reason: string }[] = [];
+  let added = 0;
+  let duplicates = 0;
+  let needsSetup = 0;
+  for (const item of aggregate.items) {
+    if (signal?.aborted) break;
+    try {
+      const source = await fetchVerifiedAggregateItem(item, Math.min(MAX_AGGREGATE_MUSIC_BYTES, MAX_SIZE), signal);
+      const parsed = readPluginManifest(source, language);
+      if (!parsed.ok) throw new Error(`invalid plugin manifest: ${parsed.reason}`);
+      const manifest = parsed.manifest;
+      if (!manifest.provides.includes("music")) {
+        throw new Error("plugin does not provide music");
+      }
+      const existing = listPlugins(language).find((plugin) => plugin.id === manifest.id) ?? null;
+      let plugin: PluginInfo;
+      if (existing && existing.source === source) {
+        plugin = existing;
+      } else if (existing) {
+        const fromSameAggregate = existing.origin === "subscribed" && existing.repositoryUrl === url;
+        if (!fromSameAggregate) throw new Error(`plugin id conflict: ${manifest.id}`);
+        plugin = installPluginSource(source, manifest, { repositoryUrl: url, url: item.url });
+      } else {
+        plugin = installPluginSource(source, manifest, { repositoryUrl: url, url: item.url });
+      }
+      const { config, ready } = defaultMusicConfig(manifest);
+      if (!ready) {
+        needsSetup += 1;
+        continue;
+      }
+      if (hasDuplicateMusicSource(plugin.id, config)) {
+        duplicates += 1;
+        continue;
+      }
+      addMusicSource({
+        id: `music-${Date.now().toString(36)}-${musicAggregateSeed++}`,
+        pluginId: plugin.id,
+        name: item.name || plugin.name,
+        config,
+        addedAt: Date.now(),
+      });
+      added += 1;
+    } catch (error) {
+      failed.push({ name: item.name, reason: errorMessage(error) });
+    }
+  }
+  if (aggregate.rejected > 0) {
+    failed.push({ name: "invalid item", reason: "invalid aggregate item" });
+  }
+  return { total: aggregate.items.length + aggregate.rejected, added, duplicates, needsSetup, failed };
 }
 
 /** Calls `music.search()` on a music source instance. */

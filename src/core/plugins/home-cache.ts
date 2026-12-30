@@ -31,6 +31,7 @@ function parseSection(raw: unknown): Section | null {
     columns: typeof raw.columns === "number" ? raw.columns : null,
     text: typeof raw.text === "string" ? raw.text : null,
     media: list(raw.media) as Section["media"],
+    music: list(raw.music) as Section["music"],
     live: list(raw.live) as Section["live"],
     tiles: list(raw.tiles) as Section["tiles"],
     people: list(raw.people) as Section["people"],

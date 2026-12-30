@@ -68,7 +68,7 @@
 | 目录 | 职责 | 说明 |
 |---|---|---|
 | `src/router.ts` | 路由与导航 | `Route` 类型 + 根导航栈（`createNavStack`）+ `nav.push/pop/replace` |
-| `src/layouts/` | **布局（Layout）** | 各设备形态（手机 / 平板 / 桌面 / TV）的**根页面结构**：Tab、侧栏、顶栏、内容区如何摆放。当前有 `PhoneLayout`（底部 Tab：首页 / 能力插件 / 设置）与 `TvLayout`（左侧可聚焦按钮导航，遥控器 D-pad 可操作）；`App.tsx` 用 `<If when={isTv()}>` 在两者间切换（`formFactor()` 跟随 `tv-mode.ts`，设置页可手动切换电视模式） |
+| `src/layouts/` | **布局（Layout）** | 各设备形态（手机 / 平板 / 桌面 / TV）的**根页面结构**：Tab、侧栏、顶栏、内容区如何摆放。当前有 `PhoneLayout`（底部 Tab：首页 / 音乐 / 直播 / 设置）与 `TvLayout`（左侧可聚焦按钮导航，遥控器 D-pad 可操作）；`App.tsx` 用 `<If when={isTv()}>` 在两者间切换（`formFactor()` 跟随 `tv-mode.ts`，设置页可手动切换电视模式） |
 | `src/pages/` | **业务页面（Pages）** | 每个页面一个目录（如 `pages/home/`、`pages/settings/`）：页面组件 + 页面内逻辑 + 测试。页面最外层必须是 `Page`（`NavStack` 要求） |
 | `src/components/` | **组件（Components）** | 分两层：`components/ui/` 是基础控件库/设计系统（页面与业务组件只从这里取控件与布局 token）；`components/*.tsx` 是跨页面复用的业务组件（如 `SectionCard`）。页面内专用的组件可放页面目录下 |
 | `src/core/` | 跨模块基础设施 | `i18n.ts`（文案）、`lib/`（纯逻辑：缓存/异步/错误/插件仓库 index 解析与下载）、`plugins/`（能力插件注册表、安装/卸载、首页资源集、配置持久化）、`store/`（持久化基座 `persisted()`）、`prefs/`（设备本地偏好） |

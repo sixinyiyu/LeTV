@@ -22,10 +22,15 @@
 
 // Built-in curated catalog plugin. The JSON is a data-only document described in docs/curated-catalog.md;
 // this plugin maps it onto the host's Catalog extension point:
-// - channels → Catalog.channels (`page: channel:<id>`)
+// - channels → Catalog.channels (`page: channel:<id>`); a channel with id `home` is reserved for
+//   Catalog.home and is not repeated in the navigation
+// - 首页 (Catalog.home) → the reserved `home` channel when present, otherwise the first visible
+//   channel (same fallback as before)
 // - subjects → Catalog.page sections; each widget becomes one section so mixed movie / TV / live
-//   compositions keep their own arrangement and widget title
-// - items → Media (movie/tv) or LiveChannel (live); direct play lines travel in `Media.play`
+//   compositions keep their own arrangement and widget title; `widgetType: "video"` mixes movie and
+//   TV items in one media section
+// - items → Media (movie/tv), MusicItem (music) or LiveChannel (live); direct play lines travel in
+//   `Media.play` and direct music URLs in `MusicItem.extra.url`
 // - metadata enrichment is done by the backend that produces the JSON; fields missing here stay empty
 
 const SCHEMA = "letv.curated/v1";
@@ -64,7 +69,7 @@ function subjectLayout(raw) {
 }
 const ICONS = new Set([
   "home", "search", "user", "play", "pause", "star", "history", "refresh", "grid", "list",
-  "server", "gear", "alert", "more", "tv", "film", "clapper", "sparkles", "mic", "heart",
+  "server", "gear", "alert", "more", "tv", "film", "clapper", "sparkles", "mic", "music", "heart",
   "sun", "bolt", "rocket", "smile", "ghost", "globe", "lock",
 ]);
 
@@ -304,6 +309,30 @@ function mediaOf(raw) {
   return media;
 }
 
+/** Maps a `kind: "music"` item onto the host `MusicItem` shape. Requires a direct HTTP(S) URL. */
+function musicOf(raw) {
+  const url = text(raw.url || raw.playurl || raw.playUrl);
+  if (!isHttpUrl(url)) return null;
+  /** @type {any} */
+  const music = {
+    id: text(raw.id),
+    title: text(raw.title),
+  };
+  const artist = text(raw.artist || raw.singer || raw.author);
+  if (artist) music.artist = artist;
+  const album = text(raw.album);
+  if (album) music.album = album;
+  const artwork = text(raw.artwork || raw.cover || raw.poster || raw.thumb);
+  if (isHttpUrl(artwork)) music.artwork = artwork;
+  if (raw.duration !== undefined && raw.duration !== null && raw.duration !== "") music.duration = raw.duration;
+  /** @type {any} */
+  const extra = { url };
+  const headers = headersOf(raw.headers);
+  if (Object.keys(headers).length > 0) extra.headers = headers;
+  music.extra = extra;
+  return music;
+}
+
 function liveChannelOf(raw) {
   /** @type {any[]} */
   const streams = [];
@@ -328,10 +357,14 @@ function normalizeItem(raw) {
   const id = text(value.id);
   const title = text(value.title);
   const kind = text(value.kind).toLowerCase();
-  if (!id || !title || !["movie", "tv", "live"].includes(kind)) return null;
+  if (!id || !title || !["movie", "tv", "live", "music"].includes(kind)) return null;
   if (kind === "live") {
     const channel = liveChannelOf(value);
     return channel ? { id, kind, title, raw: value, channel } : null;
+  }
+  if (kind === "music") {
+    const music = musicOf(value);
+    return music ? { id, kind, title, raw: value, music } : null;
   }
   return { id, kind, title, raw: value, media: mediaOf(value), action: text(value.action).toLowerCase() };
 }
@@ -370,7 +403,7 @@ function normalizeCatalog(raw) {
         const widgetRaw = obj(rawWidget);
         const widgetId = text(widgetRaw.id);
         const widgetType = text(widgetRaw.widgetType).toLowerCase();
-        if (!widgetId || !["movie", "tv", "live", "text", "tiles"].includes(widgetType)) continue;
+        if (!widgetId || !["movie", "tv", "video", "live", "music", "text", "tiles"].includes(widgetType)) continue;
         widgets.push({ id: widgetId, raw: widgetRaw, widgetType });
       }
       if (widgets.some((widget) => widget.widgetType === "text" || widget.widgetType === "tiles") ||
@@ -451,11 +484,13 @@ function buildWidgetSection(catalog, subject, widget, index) {
   const layout =
     widget.widgetType === "live"
       ? "live"
-      : widget.widgetType === "text"
-        ? "text"
-        : widget.widgetType === "tiles"
-          ? "tiles"
-          : spec.layout;
+      : widget.widgetType === "music"
+        ? "music"
+        : widget.widgetType === "text"
+          ? "text"
+          : widget.widgetType === "tiles"
+            ? "tiles"
+            : spec.layout;
   /** @type {any} */
   const section = {
     id: sectionId(subject, widget, index),
@@ -501,12 +536,22 @@ function buildWidgetSection(catalog, subject, widget, index) {
   }
 
   const ids = arr(widget.raw.itemIds).map(text).filter(Boolean);
-  const matched = ids.map((id) => catalog.items.get(id)).filter((item) => item && item.kind === widget.widgetType);
+  const matched = ids.map((id) => catalog.items.get(id)).filter((item) => {
+    if (!item) return false;
+    return widget.widgetType === "video"
+      ? item.kind === "movie" || item.kind === "tv"
+      : item.kind === widget.widgetType;
+  });
   if (matched.length === 0) return null;
   section.layout = layout;
   if (widget.widgetType === "live") {
     section.columns = spec.columns;
     section.items = matched.map((item) => item.channel).filter(Boolean);
+    return section;
+  }
+  if (widget.widgetType === "music") {
+    section.columns = spec.columns;
+    section.items = matched.map((item) => item.music).filter(Boolean);
     return section;
   }
   // Every item of this widget is already rendered inline, and the subject list endpoint returns
@@ -526,6 +571,12 @@ function sectionsForChannel(catalog, channel) {
     }
   }
   return sections;
+}
+
+/** 首页: a reserved `home` channel when present, otherwise the first visible channel. */
+function sectionsForHome(catalog, channels) {
+  const homeChannel = channels.find((channel) => channel.id === "home") ?? channels[0];
+  return homeChannel ? sectionsForChannel(catalog, homeChannel) : [];
 }
 
 function iconFor(channel, index) {
@@ -604,20 +655,21 @@ export const catalog = {
   async home() {
     const value = await load();
     const now = new Date();
-    const first = visibleChannels(value, now)[0];
-    return first ? sectionsForChannel(value, first) : [];
+    return sectionsForHome(value, visibleChannels(value, now));
   },
 
   async channels() {
     const value = await load();
     const now = new Date();
-    return visibleChannels(value, now).map((channel, index) => ({
-      id: `channel:${channel.id}`,
-      title: channel.title,
-      icon: iconFor(channel, index),
-      order: index,
-      page: `channel:${channel.id}`,
-    }));
+    return visibleChannels(value, now)
+      .filter((channel) => channel.id !== "home")
+      .map((channel, index) => ({
+        id: `channel:${channel.id}`,
+        title: channel.title,
+        icon: iconFor(channel, index),
+        order: index,
+        page: `channel:${channel.id}`,
+      }));
   },
 
   async page(id) {
@@ -644,7 +696,7 @@ export const catalog = {
     const matches = [];
     const now = new Date();
     for (const item of value.items.values()) {
-      if (item.kind === "live" || !itemVisible(value, item.id, now)) continue;
+      if ((item.kind !== "movie" && item.kind !== "tv") || !itemVisible(value, item.id, now)) continue;
       const raw = item.raw;
       const fields = [item.title, text(raw.originalTitle), ...arr(raw.aliases).map(text)].map((v) => v.toLowerCase());
       if (fields.some((field) => field && field.includes(needle))) matches.push(item);
@@ -655,7 +707,7 @@ export const catalog = {
   async detail(id) {
     const value = await load();
     const item = value.items.get(text(id));
-    if (!item || item.kind === "live" || !itemVisible(value, item.id, new Date())) return null;
+    if (!item || (item.kind !== "movie" && item.kind !== "tv") || !itemVisible(value, item.id, new Date())) return null;
     const raw = item.raw;
     // `action: "detail"` keeps list/card clicks on the detail page, but once here its embedded
     // play URLs must still be used before falling back to playback-source matching.

@@ -14,6 +14,7 @@ const EMPTY: Section = {
   columns: null,
   text: null,
   media: [],
+  music: [],
   live: [],
   tiles: [],
   people: [],
@@ -35,6 +36,8 @@ test("a section without content for its layout is skipped", () => {
   expect(sectionHasContent(make("row3"))).toBe(false);
   expect(sectionHasContent(make("live", { live: [{ name: "CCTV-1", streams: [{ url: "https://e/live.m3u8", headers: {} }] }] }))).toBe(true);
   expect(sectionHasContent(make("live"))).toBe(false);
+  expect(sectionHasContent(make("music", { music: [{ id: "1", title: "A", extra: {} }] }))).toBe(true);
+  expect(sectionHasContent(make("music"))).toBe(false);
   expect(sectionHasContent(make("text", { text: "   " }))).toBe(false);
 
   const visible = visibleSections([

@@ -9,7 +9,7 @@ import { VirtualPosterGrid } from "../../components/VirtualPosterGrid";
 import { t, uiLanguage } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
 import { homeCatalog, loadCatalogList } from "../../core/plugins";
-import { channelDef, selectRootTab, type ChannelId } from "../../core/prefs";
+import { channelDef, openSettingsSection, type ChannelId } from "../../core/prefs";
 import { CatalogPageView } from "../catalog/CatalogPageView";
 import { nav } from "../../router";
 
@@ -107,13 +107,13 @@ export function ChannelPage(props: { channel: ChannelId }) {
             else={
               <If when={!def() || !listId()}>
                 <Empty icon="film" title={t("channels.unsupported")}>
-                  <Button label={t("plugins.title")} icon="grid" variant="secondary" onPress={() => selectRootTab("plugins")} />
+                  <Button label={t("plugins.title")} icon="grid" variant="secondary" onPress={() => openSettingsSection("plugins")} />
                 </Empty>
               </If>
             }
           >
             <Empty icon="film" title={t("plugins.home.none")}>
-              <Button label={t("plugins.title")} icon="grid" variant="secondary" onPress={() => selectRootTab("plugins")} />
+              <Button label={t("plugins.title")} icon="grid" variant="secondary" onPress={() => openSettingsSection("plugins")} />
             </Empty>
           </If>
 

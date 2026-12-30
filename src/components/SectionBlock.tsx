@@ -2,7 +2,7 @@
 // id (the built-in Douban plugin does this), it lazy-loads page 1 with `Catalog.list(list, 1)` and merges
 // it into the section before rendering with SectionView.
 import { computed, resource, Text, View } from "nsh";
-import type { LiveChannel, Media, Section } from "tv-native";
+import type { LiveChannel, Media, MusicItem, Section } from "tv-native";
 import { t } from "../core/i18n";
 import { loadCatalogList, type PluginInfo } from "../core/plugins";
 import { Button, GAP, gutterX, Skeleton } from "./ui";
@@ -16,6 +16,7 @@ export interface SectionBlockProps {
   onOpenMedia: (media: Media) => void;
   onPlayMedia?: (media: Media) => void;
   onPlayLive?: (channel: LiveChannel) => void;
+  onPlayMusic?: (item: MusicItem, queue: MusicItem[], index: number) => void;
   onOpenPage?: (pageId: string, title: string) => void;
 }
 
@@ -111,6 +112,7 @@ export function SectionBlock(props: SectionBlockProps) {
         onOpenMedia={props.onOpenMedia}
         onPlayMedia={props.onPlayMedia}
         onPlayLive={props.onPlayLive}
+        onPlayMusic={props.onPlayMusic}
         onOpenPage={props.onOpenPage}
       />
     </If>

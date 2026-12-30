@@ -1,9 +1,11 @@
 // Direct playback for catalog entries that carry their own play lines (`Media.play`) or live
 // channels (`Section.layout === "live"`). Reuses the player page and playback session so the
 // controls, history and playlist work exactly like source-matched playback.
-import type { LiveChannel, Media } from "tv-native";
+import type { LiveChannel, Media, MusicItem } from "tv-native";
 import type { MatchHints } from "../sources/match";
 import { nav } from "../../router";
+import { directMusicMedia } from "../music/direct";
+import { startMusicPlayback, type MusicPlayItem } from "../music/session";
 import { findHistory } from "./history";
 import { startPlayback, type PlayItem, type PlaybackSession } from "./session";
 
@@ -84,6 +86,35 @@ export function playLiveChannel(pluginId: string, channel: LiveChannel): boolean
   };
   startPlayback(session);
   nav.openPlayer();
+  return true;
+}
+
+/**
+ * Plays a track from a catalog music section (one with a direct `extra.url`) and opens the audio
+ * player. Returns false when none of the tracks carry a usable URL.
+ */
+export function playCatalogMusic(
+  pluginId: string,
+  pluginName: string,
+  items: MusicItem[],
+  index = 0,
+): boolean {
+  const queue: MusicPlayItem[] = [];
+  let target = 0;
+  items.forEach((item, itemIndex) => {
+    if (!directMusicMedia(item)) return;
+    if (itemIndex === index) target = queue.length;
+    queue.push({
+      sourceId: `catalog:${pluginId}`,
+      pluginId,
+      sourceName: pluginName,
+      item,
+    });
+  });
+  if (queue.length === 0) return false;
+  target = Math.min(Math.max(0, target), queue.length - 1);
+  startMusicPlayback(queue[target].item.title, queue, target);
+  nav.openMusicPlayer();
   return true;
 }
 

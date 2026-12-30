@@ -18,7 +18,9 @@ import { errorMessage } from "../../core/lib";
 import {
   addMusicSource,
   hasDuplicateMusicSource,
+  importMusicAggregate,
   musicPluginOf,
+  type MusicAggregateImportResult,
   musicPlugins,
   musicSources,
   onlineLyricsPref,
@@ -122,6 +124,10 @@ export function MusicSourcesPage(props: { onBack?: () => void }) {
   const previewCount = signal<number | null>(null);
   const statuses = signal<Record<string, SourceStatus>>({});
   const checking = signal<string | null>(null);
+  const aggregateUrl = signal("");
+  const aggregateBusy = signal(false);
+  const aggregateError = signal<string | null>(null);
+  const aggregateResult = signal<MusicAggregateImportResult | null>(null);
   const wide = () => formFactor() !== "phone";
 
   const choose = (plugin: PluginInfo) => {
@@ -220,6 +226,26 @@ export function MusicSourcesPage(props: { onBack?: () => void }) {
       }));
     } finally {
       checking.set(null);
+    }
+  }
+
+  async function importAggregate() {
+    const target = aggregateUrl().trim();
+    if (!target) {
+      aggregateError.set(t("music.aggregate_need_url"));
+      return;
+    }
+    aggregateBusy.set(true);
+    aggregateError.set(null);
+    aggregateResult.set(null);
+    try {
+      const result = await importMusicAggregate(target, uiLanguage());
+      aggregateResult.set(result);
+      if (result.added > 0) aggregateUrl.set("");
+    } catch (e) {
+      aggregateError.set(t("music.aggregate_failed", { reason: errorMessage(e) }));
+    } finally {
+      aggregateBusy.set(false);
     }
   }
 
@@ -364,6 +390,45 @@ export function MusicSourcesPage(props: { onBack?: () => void }) {
 
           {/* add music source */}
           <View class={`${wide() ? "flex-1 min-w-0" : "w-full"} flex-col ${GAP.compact}`}>
+            <Text class="px-1 text-[15px] font-semibold text-muted-foreground">{t("music.aggregate_title")}</Text>
+            <Card padded>
+              <View class={`flex-col ${GAP.element}`}>
+                <Text class="text-[13px] text-muted-foreground">{t("music.aggregate_hint")}</Text>
+                <Input
+                  value={aggregateUrl()}
+                  placeholder={t("music.aggregate_placeholder")}
+                  onChange={({ value }) => aggregateUrl.set(value)}
+                  class="w-full rounded-(--radius) bg-secondary px-3 py-3 text-[15px] text-foreground"
+                />
+                <View class="flex-row items-center gap-2">
+                  <Button
+                    label={aggregateBusy() ? t("music.aggregate_importing") : t("music.aggregate_import")}
+                    icon="download"
+                    size="sm"
+                    variant="secondary"
+                    busy={aggregateBusy()}
+                    onPress={() => void importAggregate()}
+                  />
+                  <If when={aggregateBusy()}>
+                    <Spinner size="sm" tone="muted" />
+                  </If>
+                </View>
+                <If when={aggregateError()}>{(msg) => <Text class="text-[13px] text-destructive">{msg()}</Text>}</If>
+                <If when={aggregateResult()}>
+                  {(result) => (
+                    <Text class="text-[13px] text-foreground">
+                      {t("music.aggregate_result", {
+                        added: result().added,
+                        duplicates: result().duplicates,
+                        needsSetup: result().needsSetup,
+                        failed: result().failed.length,
+                      })}
+                    </Text>
+                  )}
+                </If>
+              </View>
+            </Card>
+
             <Text class="px-1 text-[15px] font-semibold text-muted-foreground">{t("music.add")}</Text>
             <Card padded>
               <View class={`flex-col ${GAP.element}`}>

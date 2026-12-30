@@ -16,12 +16,14 @@ import {
   TabBarSpacer,
 } from "../../components/ui";
 import { t, uiLanguage } from "../../core/i18n";
-import { errorMessage } from "../../core/lib";
+import { errorMessage, looksLikeAggregateUrl } from "../../core/lib";
 import {
   addLiveSource,
   fetchLivePlaylist,
   fetchLiveSourcePlaylist,
   hasDuplicateLiveSource,
+  importLiveAggregate,
+  type LiveAggregateImportResult,
   livePlugins,
   livePluginOf,
   liveSources,
@@ -136,6 +138,10 @@ export function LiveSourcesPage(props: { onBack?: () => void }) {
   const notice = signal<string | null>(null);
   const statuses = signal<Record<string, SourceStatus>>({});
   const checking = signal<string | null>(null);
+  const aggregateUrl = signal("");
+  const aggregateBusy = signal(false);
+  const aggregateError = signal<string | null>(null);
+  const aggregateResult = signal<LiveAggregateImportResult | null>(null);
   const wide = () => formFactor() !== "phone";
 
   const choose = (plugin: PluginInfo) => {
@@ -159,6 +165,27 @@ export function LiveSourcesPage(props: { onBack?: () => void }) {
     });
   }
 
+  async function adoptAggregate(sourceUrl: string, plugin: PluginInfo): Promise<void> {
+    const result = await importLiveAggregate(sourceUrl, uiLanguage());
+    aggregateResult.set(result);
+    notice.set(
+      t("live.aggregate_result", {
+        added: result.added,
+        duplicates: result.duplicates,
+        failed: result.failed.length,
+      }),
+    );
+    if (result.added > 0) {
+      declaredDraft.set(defaultConfig(plugin));
+      name.set("");
+    }
+    formError.set(
+      result.added === 0 && result.duplicates === 0 && result.failed.length > 0
+        ? t("live.aggregate_failed", { reason: result.failed[0].reason })
+        : null,
+    );
+  }
+
   async function testSource() {
     const plugin = chosen();
     if (!plugin) {
@@ -170,11 +197,19 @@ export function LiveSourcesPage(props: { onBack?: () => void }) {
       formError.set(t("live.need_fields"));
       return;
     }
+    const sourceUrl = (config.url ?? "").trim();
+    const aggregateCandidate = plugin.id === "live_m3u" && sourceUrl.length > 0;
+    let aggregateTried = false;
     testing.set(true);
     formError.set(null);
     notice.set(null);
     preview.set(null);
     try {
+      if (aggregateCandidate && looksLikeAggregateUrl(sourceUrl)) {
+        aggregateTried = true;
+        await adoptAggregate(sourceUrl, plugin);
+        return;
+      }
       const playlist = await fetchLivePlaylist(plugin, config, undefined, { force: true });
       preview.set({
         plugin,
@@ -183,7 +218,20 @@ export function LiveSourcesPage(props: { onBack?: () => void }) {
         playlist,
       });
     } catch (e) {
-      formError.set(t("live.parse_failed", { reason: errorMessage(e) }));
+      if (aggregateCandidate && !aggregateTried) {
+        try {
+          aggregateTried = true;
+          await adoptAggregate(sourceUrl, plugin);
+          return;
+        } catch {
+          // Not an aggregate after all; keep the original playlist error below.
+        }
+      }
+      formError.set(
+        aggregateTried
+          ? t("live.aggregate_failed", { reason: errorMessage(e) })
+          : t("live.parse_failed", { reason: errorMessage(e) }),
+      );
     } finally {
       testing.set(false);
     }
@@ -239,6 +287,26 @@ export function LiveSourcesPage(props: { onBack?: () => void }) {
       }));
     } finally {
       checking.set(null);
+    }
+  }
+
+  async function importAggregate() {
+    const target = aggregateUrl().trim();
+    if (!target) {
+      aggregateError.set(t("live.aggregate_need_url"));
+      return;
+    }
+    aggregateBusy.set(true);
+    aggregateError.set(null);
+    aggregateResult.set(null);
+    try {
+      const result = await importLiveAggregate(target, uiLanguage());
+      aggregateResult.set(result);
+      if (result.added > 0) aggregateUrl.set("");
+    } catch (e) {
+      aggregateError.set(t("live.aggregate_failed", { reason: errorMessage(e) }));
+    } finally {
+      aggregateBusy.set(false);
     }
   }
 
@@ -371,6 +439,44 @@ export function LiveSourcesPage(props: { onBack?: () => void }) {
 
           {/* add live source */}
           <View class={`${wide() ? "flex-1 min-w-0" : "w-full"} flex-col ${GAP.compact}`}>
+            <Text class="px-1 text-[15px] font-semibold text-muted-foreground">{t("live.aggregate_title")}</Text>
+            <Card padded>
+              <View class={`flex-col ${GAP.element}`}>
+                <Text class="text-[13px] text-muted-foreground">{t("live.aggregate_hint")}</Text>
+                <Input
+                  value={aggregateUrl()}
+                  placeholder={t("live.aggregate_placeholder")}
+                  onChange={({ value }) => aggregateUrl.set(value)}
+                  class="w-full rounded-(--radius) bg-secondary px-3 py-3 text-[15px] text-foreground"
+                />
+                <View class="flex-row items-center gap-2">
+                  <Button
+                    label={aggregateBusy() ? t("live.aggregate_importing") : t("live.aggregate_import")}
+                    icon="download"
+                    size="sm"
+                    variant="secondary"
+                    busy={aggregateBusy()}
+                    onPress={() => void importAggregate()}
+                  />
+                  <If when={aggregateBusy()}>
+                    <Spinner size="sm" tone="muted" />
+                  </If>
+                </View>
+                <If when={aggregateError()}>{(msg) => <Text class="text-[13px] text-destructive">{msg()}</Text>}</If>
+                <If when={aggregateResult()}>
+                  {(result) => (
+                    <Text class="text-[13px] text-foreground">
+                      {t("live.aggregate_result", {
+                        added: result().added,
+                        duplicates: result().duplicates,
+                        failed: result().failed.length,
+                      })}
+                    </Text>
+                  )}
+                </If>
+              </View>
+            </Card>
+
             <Text class="px-1 text-[15px] font-semibold text-muted-foreground">{t("live.add")}</Text>
             <Card padded>
               <View class={`flex-col ${GAP.element}`}>

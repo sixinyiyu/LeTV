@@ -3,7 +3,7 @@
 // sit above the content. The last successful result is cached locally and shown while loading or on failure.
 import { computed, List, resource, Scroll, signal, Text, View } from "nsh";
 import { AppImage } from "../../components/AppImage";
-import type { LiveChannel, Media, Section } from "tv-native";
+import type { LiveChannel, Media, MusicItem, Section } from "tv-native";
 import { EndOfList } from "../../components/EndOfList";
 import { SectionBlock } from "../../components/SectionBlock";
 import { posterSize } from "../../components/MediaPoster";
@@ -23,6 +23,7 @@ import {
   activeChannel,
   curatedScheduleTick,
   enabledChannels,
+  openSettingsSection,
   probeCatalogPref,
   selectChannel,
   selectRootTab,
@@ -41,7 +42,7 @@ import {
   Skeleton,
   TabBarSpacer,
 } from "../../components/ui";
-import { playLiveChannel, playMediaDirect } from "../../core/playback/direct";
+import { playCatalogMusic, playLiveChannel, playMediaDirect } from "../../core/playback/direct";
 import { watchHistory, type HistoryEntry } from "../../core/playback/history";
 import { mainRouteIsTop, nav, rootStack } from "../../router";
 import { sectionKey, visibleSections } from "./logic";
@@ -265,12 +266,16 @@ export function HomePage() {
     const plugin = catalog();
     if (plugin) playLiveChannel(plugin.id, channel);
   };
+  const playMusic = (_item: MusicItem, queue: MusicItem[], index: number) => {
+    const plugin = catalog();
+    if (plugin) playCatalogMusic(plugin.id, plugin.name, queue, index);
+  };
 
   // Keep the home data in memory, but release its image-heavy view tree while a pushed page is
   // covering it (NavStack keeps pages mounted); returning re-mounts it from the retained sections.
   const visibleOnTop = () => mainRouteIsTop(rootStack.routes());
   const refresh = () => home.refetch();
-  const goPlugins = () => selectRootTab("plugins");
+  const goPlugins = () => openSettingsSection("plugins");
   // The home "continue watching" row belongs to the active home source only; history from another
   // catalog/TVBox source is still available on the dedicated history page.
   const sourceHistory = () => {
@@ -420,6 +425,7 @@ export function HomePage() {
             onOpenMedia={openMedia}
             onPlayMedia={playMedia}
             onPlayLive={playLive}
+            onPlayMusic={playMusic}
             onOpenPage={openPage}
           />
         )}

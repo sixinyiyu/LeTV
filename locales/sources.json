@@ -93,8 +93,8 @@
     "zh": "导入 TVBox 配置"
   },
   "sources.tvbox_hint": {
-    "en": "Single-store or multi-store JSON/JSONC. Only type 0/1 MacCMS sites are added; they can be used as video sources and selected as home resource sets in Resource sets & channels; type 3 spiders are skipped.",
-    "zh": "支持单仓/多仓 JSON/JSONC。只导入 type 0/1 的苹果 CMS 站点；既可作为影视源，也可在「资源集与频道」中选为首页资源集；type 3 爬虫会跳过。"
+    "en": "Single-store or multi-store JSON/JSONC, or an aggregate JSON (desc + items with name, url and sha256 digest; each item becomes a topic named by its name field). Only type 0/1 MacCMS sites are added; they can be used as video sources and selected as home resource sets in Resource sets & channels; type 3 spiders are skipped.",
+    "zh": "支持单仓/多仓 JSON/JSONC，也支持聚合 TVBox JSON（desc + items，含 name、url、sha256 摘要，按条目 name 导入专题）。只导入 type 0/1 的苹果 CMS 站点；既可作为影视源，也可在「资源集与频道」中选为首页资源集；type 3 爬虫会跳过。"
   },
   "sources.tvbox_placeholder": {
     "en": "TVBox config URL",

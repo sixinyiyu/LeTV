@@ -22,13 +22,13 @@ import {
   createPlaybackSource,
   deletePlaybackSource,
   deleteTvBoxTopic,
-  importTvBoxConfig,
+  importTvBoxSource,
   playbackSources,
   sourcePlugin,
   sourcePlugins,
   tvboxTopics,
   type PlaybackSourceRecord,
-  type TvBoxImportResult,
+  type TvBoxSourceImportResult,
   type TvBoxTopicRecord,
 } from "../../core/sources";
 import { nav } from "../../router";
@@ -99,7 +99,7 @@ export function SourcesPage(props: { onBack?: () => void }) {
   const tvboxUrl = signal("");
   const tvboxBusy = signal(false);
   const tvboxError = signal<string | null>(null);
-  const tvboxResult = signal<TvBoxImportResult | null>(null);
+  const tvboxResult = signal<TvBoxSourceImportResult | null>(null);
   const wide = () => formFactor() !== "phone";
 
   const choose = (plugin: PluginInfo) => {
@@ -150,7 +150,7 @@ export function SourcesPage(props: { onBack?: () => void }) {
     tvboxError.set(null);
     tvboxResult.set(null);
     try {
-      const result = await importTvBoxConfig(target, uiLanguage());
+      const result = await importTvBoxSource(target, uiLanguage());
       tvboxResult.set(result);
       if (result.added > 0) tvboxUrl.set("");
       if (result.topicId) nav.openTvBoxTopic(result.topicId);

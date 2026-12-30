@@ -35,14 +35,16 @@ export function mediaMeta(media: Media): string {
   return parts.join(" · ");
 }
 
-export function MediaPoster(props: { media: Media; rank?: number }) {
+export function MediaPoster(props: { media: Media; rank?: number; width?: number }) {
   const size = () => posterSize();
+  const width = () => props.width ?? size().w;
+  const height = () => (props.width === undefined ? size().h : (props.width * size().h) / size().w);
   const badge = () => props.media.badges?.[0] ?? null;
   return (
-    <View class="shrink-0" style={{ width: size().w }}>
+    <View class="shrink-0" style={{ width: width() }}>
       <View
         class="relative overflow-hidden items-center justify-center rounded-(--radius) bg-secondary"
-        style={{ width: size().w, height: size().h }}
+        style={{ width: width(), height: height() }}
       >
         <If when={props.media.poster ?? null} else={<Icon name="film" size="lg" tone="muted" />}>
           {(src) => (

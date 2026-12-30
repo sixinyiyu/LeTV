@@ -21,6 +21,7 @@ import { errorMessage } from "../../core/lib";
 import {
   MUSIC_PLAYBACK_MODES,
   MUSIC_QUALITIES,
+  fetchLrclibLyrics,
   findMusicSource,
   musicMediaSource,
   musicPluginOf,
@@ -36,6 +37,7 @@ import {
   type MusicPlaybackMode,
   type MusicQuality,
 } from "../../core/music";
+import { directMusicMedia } from "../../core/music/direct";
 import { musicSession, selectMusicIndex, type MusicPlayItem } from "../../core/music/session";
 import { listPlugins } from "../../core/plugins";
 import { nav } from "../../router";
@@ -239,22 +241,31 @@ export function MusicPlayerPage() {
       const current = untracked(session);
       const currentItem = untracked(item);
       if (!current || !currentItem) return null;
-      const plugins = listPlugins(uiLanguage());
-      const source = findMusicSource(currentItem.sourceId);
-      const plugin =
-        plugins.find((entry) => entry.id === currentItem.pluginId) ??
-        (source ? musicPluginOf(source, uiLanguage()) : null);
-      if (!plugin) throw new Error(t("music.plugin_missing"));
-      const config: Record<string, string> = source?.config ?? {};
       const chosenQuality = untracked(quality);
-      const resolved = await musicMediaSource(plugin, config, currentItem.item, chosenQuality, info.signal);
+      const direct = directMusicMedia(currentItem.item);
+      let url = direct?.url ?? "";
+      let headers: Record<string, string> = direct?.headers ?? {};
+      let expiresAt: number | null = direct?.expiresAt ?? null;
+      if (!direct) {
+        const plugins = listPlugins(uiLanguage());
+        const source = findMusicSource(currentItem.sourceId);
+        const plugin =
+          plugins.find((entry) => entry.id === currentItem.pluginId) ??
+          (source ? musicPluginOf(source, uiLanguage()) : null);
+        if (!plugin) throw new Error(t("music.plugin_missing"));
+        const config: Record<string, string> = source?.config ?? {};
+        const resolved = await musicMediaSource(plugin, config, currentItem.item, chosenQuality, info.signal);
+        url = resolved.url;
+        headers = resolved.headers ?? {};
+        expiresAt = resolved.expiresAt ?? null;
+      }
       const media: PlayMedia = {
-        url: resolved.url,
-        headers: resolved.headers ?? {},
+        url,
+        headers,
         key: `${currentItem.sourceId}:${currentItem.item.id}:${chosenQuality}:${untracked(replayNonce)}`,
         connections: 1,
         renewable: true,
-        expiresAt: resolved.expiresAt ?? null,
+        expiresAt,
         subtitles: [],
         live: false,
       };
@@ -278,6 +289,12 @@ export function MusicPlayerPage() {
   const lyrics = resource(lyricsKey, async (key, info) => {
     const currentItem = untracked(item);
     if (!currentItem) return null;
+    if (directMusicMedia(currentItem.item)) {
+      const resolved = untracked(onlineLyrics)
+        ? await fetchLrclibLyrics(currentItem.item, info.signal).catch(() => null)
+        : null;
+      return { key, resolved };
+    }
     const plugins = listPlugins(uiLanguage());
     const source = findMusicSource(currentItem.sourceId);
     const plugin =

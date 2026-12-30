@@ -466,7 +466,7 @@ function RepositoryCard(props: { url: string }) {
   );
 }
 
-export function PluginsPage() {
+export function PluginsPage(props: { onBack?: () => void }) {
   const plugins = computed(() => listPlugins(uiLanguage()));
   const activeCatalog = computed(() => homeCatalog(uiLanguage()));
   const wide = () => formFactor() !== "phone";
@@ -496,9 +496,14 @@ export function PluginsPage() {
   return (
     <Scroll class="flex-1">
       <View class={`flex-1 ${GAP.section} py-4`}>
-        <View class={`flex-col gap-1 ${gutterX()}`}>
-          <Text class="text-[27px] font-bold text-foreground">{t("plugins.title")}</Text>
-          <Text class="text-[13px] text-muted-foreground">{t("plugins.subtitle")}</Text>
+        <View class={`flex-row items-center gap-2 ${gutterX()}`}>
+          <If when={props.onBack}>
+            {(onBack) => <IconButton icon="back" label={t("common.back")} variant="ghost" onPress={() => onBack()()} />}
+          </If>
+          <View class="min-w-0 flex-1 flex-col gap-1">
+            <Text class="text-[27px] font-bold text-foreground">{t("plugins.title")}</Text>
+            <Text class="text-[13px] text-muted-foreground">{t("plugins.subtitle")}</Text>
+          </View>
         </View>
 
         <View class={`${gutterX()} ${wide() ? "flex-row items-start" : "flex-col"} ${GAP.section}`}>

@@ -1,7 +1,7 @@
 // 播放详情 page (Catalog.detail): full-bleed backdrop, poster, title/tags/overview, play/episodes/favorite
 // actions, facts, cast, stills, extra sections and related titles from Catalog.related().
 import { computed, resource, Scroll, signal, Text, View } from "nsh";
-import type { Media, Person } from "tv-native";
+import type { Media, MusicItem, Person } from "tv-native";
 import { AppImage } from "../../components/AppImage";
 import { MediaPoster, posterSize } from "../../components/MediaPoster";
 import { SectionView } from "../../components";
@@ -20,7 +20,7 @@ import { t, uiLanguage } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
 import { isFavorite, toggleFavorite } from "../../core/library/favorites";
 import { findPluginById, loadMediaDetail, loadRelated } from "../../core/plugins";
-import { playMediaDirect, playMediaPreferred } from "../../core/playback/direct";
+import { playCatalogMusic, playMediaDirect, playMediaPreferred } from "../../core/playback/direct";
 import { matchHintsFromDetail } from "../../core/sources/match";
 import { nav, type DetailRoute } from "../../router";
 
@@ -264,6 +264,10 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
     if (loaded && playMediaPreferred(info.id, loaded.media, props.route.mediaId, hints)) return;
     nav.openEpisodes(info.id, props.route.mediaId, props.route.title, hints);
   };
+  const playMusic = (_item: MusicItem, queue: MusicItem[], index: number) => {
+    const info = plugin();
+    if (info) playCatalogMusic(info.id, info.name, queue, index);
+  };
   const toggleFav = () => {
     const d = detail();
     if (d) toggleFavorite(d.media, props.route.pluginId);
@@ -500,7 +504,14 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
                           }
                         >
                           <Each of={d().sections.filter((section) => !section.builtin)} key={(section) => `${section.layout}:${section.id}`}>
-                            {(section) => <SectionView section={section()} onOpenList={openList} onOpenMedia={openMedia} />}
+                            {(section) => (
+                              <SectionView
+                                section={section()}
+                                onOpenList={openList}
+                                onOpenMedia={openMedia}
+                                onPlayMusic={playMusic}
+                              />
+                            )}
                           </Each>
                         </If>
                       </View>

@@ -14,6 +14,8 @@ export function sectionHasContent(section: Section): boolean {
     case "list":
       // A row may carry only a `list` id; HomePage lazy-loads its first page with Catalog.list().
       return section.media.length > 0 || !!section.list;
+    case "music":
+      return section.music.length > 0;
     case "live":
       return section.live.length > 0;
     case "tiles":

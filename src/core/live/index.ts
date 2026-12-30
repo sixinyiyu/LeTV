@@ -3,9 +3,11 @@
 // page's current source/channel/line selection (kept in memory while the app runs).
 import { signal } from "nsh";
 import { Lives, type LivePlaylist } from "tv-native";
+import { MAX_AGGREGATE_LIVE_BYTES, fetchSourceAggregate, fetchVerifiedAggregateItem } from "../lib/aggregate";
+import { errorMessage } from "../lib/error";
 import { createLiveRef, listPlugins, type PluginInfo } from "../plugins";
 import { findTvBoxTopic, type TvBoxTopicRecord } from "../sources/tvbox-topic";
-import { findLiveSource, liveSources, type LiveSourceRecord } from "./store";
+import { addLiveSource, findLiveSource, hasDuplicateLiveSource, liveSources, type LiveSourceRecord } from "./store";
 
 export {
   LIVE_SOURCES_STORAGE_KEY,
@@ -26,6 +28,57 @@ export function livePlugins(language: string): PluginInfo[] {
 /** The plugin providing a configured live source. */
 export function livePluginOf(source: LiveSourceRecord, language: string): PluginInfo | null {
   return listPlugins(language).find((plugin) => plugin.id === source.pluginId) ?? null;
+}
+
+export interface LiveAggregateImportResult {
+  total: number;
+  added: number;
+  duplicates: number;
+  failed: { name: string; reason: string }[];
+}
+
+let liveAggregateSeed = 1;
+
+/**
+ * Imports a live aggregate JSON: verifies every item's digest and saves each item as a live
+ * source (through the built-in live plugin) named after the aggregate entry.
+ */
+export async function importLiveAggregate(
+  url: string,
+  language: string,
+  signal?: AbortSignal,
+): Promise<LiveAggregateImportResult> {
+  const plugin = livePlugins(language).find((entry) => entry.id === "live_m3u");
+  if (!plugin) throw new Error("live_m3u_plugin_missing");
+  const aggregate = await fetchSourceAggregate(url, signal);
+  const failed: { name: string; reason: string }[] = [];
+  let added = 0;
+  let duplicates = 0;
+  for (const item of aggregate.items) {
+    if (signal?.aborted) break;
+    try {
+      await fetchVerifiedAggregateItem(item, MAX_AGGREGATE_LIVE_BYTES, signal);
+      const config = { url: item.url };
+      if (hasDuplicateLiveSource(plugin.id, config)) {
+        duplicates += 1;
+        continue;
+      }
+      addLiveSource({
+        id: `live-${Date.now().toString(36)}-${liveAggregateSeed++}`,
+        pluginId: plugin.id,
+        name: item.name,
+        config,
+        addedAt: Date.now(),
+      });
+      added += 1;
+    } catch (error) {
+      failed.push({ name: item.name, reason: errorMessage(error) });
+    }
+  }
+  if (aggregate.rejected > 0) {
+    failed.push({ name: "invalid item", reason: "invalid aggregate item" });
+  }
+  return { total: aggregate.items.length + aggregate.rejected, added, duplicates, failed };
 }
 
 const PLAYLIST_CACHE_TTL_MS = 10 * 60 * 1000;

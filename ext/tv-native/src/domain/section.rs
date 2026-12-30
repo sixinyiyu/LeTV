@@ -1,10 +1,11 @@
 //! Home and detail page sections returned by `catalog` plugins.
 //!
 //! Layouts ([`SectionLayout`]) are a closed set: media rows (`hero`, `posters`, `backdrops`) take
-//! inline `items` or an on-demand `list` id; `tiles` open lists; `people`, `images`, `facts`, and
-//! `text` carry their own payloads. On detail pages (`Page::Detail`), reserved ids (`overview`,
-//! `people`, `stills`, `related`) refer to [`BuiltinSection`] slots and `hero` degrades to
-//! `backdrops`. Invalid or duplicate-id sections are dropped individually up to [`MAX_SECTIONS`].
+//! inline `items` or an on-demand `list` id; `music` carries playable [`MusicItem`] tracks; `tiles`
+//! open lists; `people`, `images`, `facts`, and `text` carry their own payloads. On detail pages
+//! (`Page::Detail`), reserved ids (`overview`, `people`, `stills`, `related`) refer to
+//! [`BuiltinSection`] slots and `hero` degrades to `backdrops`. Invalid or duplicate-id sections
+//! are dropped individually up to [`MAX_SECTIONS`].
 
 use std::collections::HashSet;
 
@@ -14,6 +15,7 @@ use serde_json::Value;
 
 use super::live::LiveChannel;
 use super::media::{Media, Person, clean, lenient};
+use super::music::MusicItem;
 
 const MAX_SECTIONS: usize = 40;
 const MAX_ITEMS: usize = 50;
@@ -37,6 +39,7 @@ pub enum SectionLayout {
     Images,
     Facts,
     Text,
+    Music,
     Live,
 }
 
@@ -55,6 +58,7 @@ impl SectionLayout {
             Some("images") => Self::Images,
             Some("facts") => Self::Facts,
             Some("text") => Self::Text,
+            Some("music") => Self::Music,
             Some("live") => Self::Live,
             _ => Self::Posters,
         }
@@ -129,10 +133,12 @@ pub struct Section {
     pub list: Option<String>,
     #[serde(default)]
     pub ranked: bool,
-    /// Number of columns for a `live` grid (1 to 4); absent keeps the host default.
+    /// Number of columns for a `live` or `music` grid (1 to 4); absent keeps the host default.
     #[serde(default)]
     pub columns: Option<u32>,
     pub media: Vec<Media>,
+    #[serde(default)]
+    pub music: Vec<MusicItem>,
     #[serde(default)]
     pub live: Vec<LiveChannel>,
     pub tiles: Vec<Tile>,
@@ -226,6 +232,10 @@ fn normalize(raw: RawSection, page: Page) -> Option<Section> {
             s.list = clean(raw.list);
             s.media = parsed(items, Media::normalize);
             s.list.is_some() || !s.media.is_empty()
+        }
+        SectionLayout::Music => {
+            s.music = parsed(items, MusicItem::normalize);
+            !s.music.is_empty()
         }
         SectionLayout::Live => {
             s.live = parsed(items, LiveChannel::normalize);
@@ -348,6 +358,44 @@ mod tests {
             }]
         );
         assert_eq!(s[6].text.as_deref(), Some("一段话"));
+    }
+
+    #[test]
+    fn music_section_normalizes_tracks() {
+        let s = run(
+            json!([{
+                "id": "classics",
+                "title": "欧美经典音乐",
+                "layout": "music",
+                "columns": 3,
+                "items": [
+                    {
+                        "id": "track-1",
+                        "title": "Dancing Queen",
+                        "artist": "ABBA",
+                        "album": "Arrival",
+                        "artwork": "https://img.example.com/cover.jpg",
+                        "duration": "03:51",
+                        "extra": { "url": "https://music.example.com/1.mp3" }
+                    },
+                    { "id": "", "title": "无 id" },
+                    { "id": "track-2", "title": "" }
+                ]
+            }]),
+            Page::Home,
+        );
+        assert_eq!(s.len(), 1);
+        assert_eq!(s[0].layout, SectionLayout::Music);
+        assert_eq!(s[0].columns, Some(3));
+        assert_eq!(s[0].music.len(), 1);
+        assert_eq!(s[0].music[0].title, "Dancing Queen");
+        assert_eq!(s[0].music[0].duration, Some(231));
+        assert_eq!(
+            s[0].music[0].extra.get("url").and_then(|v| v.as_str()),
+            Some("https://music.example.com/1.mp3")
+        );
+        assert!(s[0].media.is_empty());
+        assert!(s[0].live.is_empty());
     }
 
     #[test]

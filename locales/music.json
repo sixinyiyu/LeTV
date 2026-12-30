@@ -283,5 +283,37 @@
   "music.online_lyrics_hint": {
     "en": "When a music source has no lyrics, look up synced lyrics on LRCLIB (sends title and artist)",
     "zh": "音乐源没有提供歌词时，从 LRCLIB 查找同步歌词（会发送歌名和歌手）"
+  },
+  "music.aggregate_title": {
+    "en": "Import aggregate music sources",
+    "zh": "导入聚合音乐源"
+  },
+  "music.aggregate_hint": {
+    "en": "Paste an aggregate JSON (desc + items with name, url and sha256 digest). Each item installs its music plugin and adds a source named by its name field.",
+    "zh": "填写聚合音乐源 JSON 地址（desc + items，含 name、url、sha256 摘要）；将安装对应音乐插件并按条目 name 添加音乐源。"
+  },
+  "music.aggregate_placeholder": {
+    "en": "Aggregate music source JSON URL",
+    "zh": "聚合音乐源 JSON 地址"
+  },
+  "music.aggregate_import": {
+    "en": "Import aggregate",
+    "zh": "导入聚合源"
+  },
+  "music.aggregate_importing": {
+    "en": "Importing aggregate…",
+    "zh": "正在导入聚合源…"
+  },
+  "music.aggregate_need_url": {
+    "en": "Enter an aggregate music source URL",
+    "zh": "请填写聚合音乐源地址"
+  },
+  "music.aggregate_failed": {
+    "en": "Aggregate import failed: %{reason}",
+    "zh": "聚合导入失败：%{reason}"
+  },
+  "music.aggregate_result": {
+    "en": "Aggregate import finished: %{added} added, %{duplicates} duplicates, %{needsSetup} need setup, %{failed} failed",
+    "zh": "聚合导入完成：新增 %{added} 个音乐源，跳过重复 %{duplicates} 个，需配置 %{needsSetup} 个，失败 %{failed} 个"
   }
 }

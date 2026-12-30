@@ -3,7 +3,7 @@
 // - template "campaign": banner + countdown + benefits + actions + sections + rules text
 import { computed, effect, openUrl, resource, Scroll, signal, Text, View } from "nsh";
 import { AppImage } from "../../components/AppImage";
-import type { CatalogPage, LiveChannel, Media } from "tv-native";
+import type { CatalogPage, LiveChannel, Media, MusicItem } from "tv-native";
 import { SectionBlock } from "../../components/SectionBlock";
 import {
   Badge,
@@ -23,7 +23,7 @@ import {
 import { t } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
 import { loadCatalogPage, type PluginInfo } from "../../core/plugins";
-import { playLiveChannel, playMediaDirect } from "../../core/playback/direct";
+import { playCatalogMusic, playLiveChannel, playMediaDirect } from "../../core/playback/direct";
 import { nav } from "../../router";
 
 export interface CatalogPageViewProps {
@@ -93,6 +93,9 @@ export function CatalogPageView(props: CatalogPageViewProps) {
   const playLive = (channel: LiveChannel) => {
     playLiveChannel(props.plugin.id, channel);
   };
+  const playMusic = (_item: MusicItem, queue: MusicItem[], index: number) => {
+    playCatalogMusic(props.plugin.id, props.plugin.name, queue, index);
+  };
   const openPage = (pageId: string, title: string) => nav.openCatalogPage(props.plugin.id, pageId, title);
 
   const activeChip = () => chip() || current().chips.find((item) => item.default)?.id || current().chips[0]?.id || "";
@@ -140,34 +143,51 @@ export function CatalogPageView(props: CatalogPageViewProps) {
         <If when={page() !== null && page() !== undefined}>
           {() => (
             <>
-              {/* header / backdrop */}
+              {/* header / backdrop: channel pages mirror the compact ChannelPage title; other templates keep the banner/card header */}
               <View class={gutterX()}>
                 <If
-                  when={current().backdrop ?? null}
+                  when={current().template === "channel" && !(current().backdrop ?? null)}
                   else={
-                    <Card padded>
-                      <View class={`flex-col ${GAP.compact}`}>
-                        <If when={current().subtitle ?? null}>{(sub) => <Text class="text-[14px] font-semibold text-primary">{sub()}</Text>}</If>
-                        <Text class="text-[32px] font-bold text-foreground">{current().title}</Text>
-                        <If when={current().description ?? null}>{(desc) => <Text class="text-[14px] text-muted-foreground">{desc()}</Text>}</If>
-                      </View>
-                    </Card>
+                    <If
+                      when={current().backdrop ?? null}
+                      else={
+                        <Card padded>
+                          <View class={`flex-col ${GAP.compact}`}>
+                            <If when={current().subtitle ?? null}>{(sub) => <Text class="text-[14px] font-semibold text-primary">{sub()}</Text>}</If>
+                            <Text class="text-[32px] font-bold text-foreground">{current().title}</Text>
+                            <If when={current().description ?? null}>{(desc) => <Text class="text-[14px] text-muted-foreground">{desc()}</Text>}</If>
+                          </View>
+                        </Card>
+                      }
+                    >
+                      {(src) => (
+                        <View class="relative w-full overflow-hidden rounded-(--radius) bg-secondary" style={{ height: headerHeight() }}>
+                          <AppImage src={src()} style={{ objectFit: "cover" }} class="absolute inset-0 w-full h-full" accessibilityLabel={current().title} />
+                          <View
+                            class="absolute inset-0"
+                            style={{ backgroundImage: "linear-gradient(90deg, rgba(5,8,11,0.94) 0%, rgba(5,8,11,0.62) 45%, rgba(5,8,11,0.25) 100%), linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(0,0,0,0.55) 100%)" }}
+                          />
+                          <View class="absolute inset-y-0 left-0 flex-col justify-center gap-2 px-8" style={{ maxWidth: "72%" }}>
+                            <If when={current().subtitle ?? null}>{(sub) => <Text class="text-[14px] font-semibold text-primary">{sub()}</Text>}</If>
+                            <Text class="text-[36px] font-bold text-foreground line-clamp-1">{current().title}</Text>
+                            <If when={current().description ?? null}>{(desc) => <Text class="text-[14px] text-muted-foreground line-clamp-2">{desc()}</Text>}</If>
+                          </View>
+                        </View>
+                      )}
+                    </If>
                   }
                 >
-                  {(src) => (
-                    <View class="relative w-full overflow-hidden rounded-(--radius) bg-secondary" style={{ height: headerHeight() }}>
-                      <AppImage src={src()} style={{ objectFit: "cover" }} class="absolute inset-0 w-full h-full" accessibilityLabel={current().title} />
-                      <View
-                        class="absolute inset-0"
-                        style={{ backgroundImage: "linear-gradient(90deg, rgba(5,8,11,0.94) 0%, rgba(5,8,11,0.62) 45%, rgba(5,8,11,0.25) 100%), linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(0,0,0,0.55) 100%)" }}
-                      />
-                      <View class="absolute inset-y-0 left-0 flex-col justify-center gap-2 px-8" style={{ maxWidth: "72%" }}>
-                        <If when={current().subtitle ?? null}>{(sub) => <Text class="text-[14px] font-semibold text-primary">{sub()}</Text>}</If>
-                        <Text class="text-[36px] font-bold text-foreground line-clamp-1">{current().title}</Text>
-                        <If when={current().description ?? null}>{(desc) => <Text class="text-[14px] text-muted-foreground line-clamp-2">{desc()}</Text>}</If>
-                      </View>
+                  <View class="flex-row items-center justify-between gap-3 py-2">
+                    <View class="min-w-0 flex-1 flex-col gap-0.5">
+                      <Text class="text-[27px] font-bold text-foreground">{current().title}</Text>
+                      <If when={current().description ?? null}>
+                        {(desc) => <Text class="text-[13px] text-muted-foreground line-clamp-1">{desc()}</Text>}
+                      </If>
                     </View>
-                  )}
+                    <If when={props.plugin.name}>
+                      {(name) => <Text class="text-[13px] text-muted-foreground">{name()}</Text>}
+                    </If>
+                  </View>
                 </If>
               </View>
 
@@ -259,6 +279,7 @@ export function CatalogPageView(props: CatalogPageViewProps) {
                       onOpenMedia={openMedia}
                       onPlayMedia={playMedia}
                       onPlayLive={playLive}
+                      onPlayMusic={playMusic}
                       onOpenPage={openPage}
                     />
                   )}
