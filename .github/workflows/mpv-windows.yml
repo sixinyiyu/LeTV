@@ -1,0 +1,98 @@
+# Builds and audits the self-contained LGPL-2.1-or-later Windows x86_64 libmpv-2.dll, then
+# publishes the rolling `mpv-windows` prerelease consumed by Release's Windows job.
+#
+# The prerelease assets are:
+# - tv-libmpv-windows-x86_64.zip
+# - tv-mpv-metadata.json
+# - SHA256SUMS
+name: Build Windows libmpv
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Update the rolling mpv-windows prerelease"
+        required: false
+        type: boolean
+        default: true
+  push:
+    branches: [feature/tv]
+    paths:
+      - ".github/workflows/mpv-windows.yml"
+      - "tools/mpv-windows/**"
+      - "ext/tv-player/android/mpv/build.mjs"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mpv-windows-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and audit Windows libmpv
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            pkg-config \
+            cmake \
+            ninja-build \
+            meson \
+            nasm \
+            autoconf \
+            automake \
+            libtool \
+            gettext \
+            xz-utils
+      - name: Build LGPL libmpv-2.dll
+        run: node tools/mpv-windows/build.mjs --out out/mpv-windows
+      - name: Verify checksums
+        run: cd out/mpv-windows && sha256sum -c SHA256SUMS
+      - name: Upload libmpv artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mpv-windows
+          path: out/mpv-windows/
+          if-no-files-found: error
+
+  publish:
+    name: Publish rolling mpv-windows prerelease
+    needs: build
+    if: ${{ github.event_name == 'push' || inputs.publish == true }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mpv-windows
+          path: out/mpv-windows
+      - name: Verify downloaded checksums
+        run: cd out/mpv-windows && sha256sum -c SHA256SUMS
+      - name: Publish mpv-windows prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: mpv-windows
+        run: |
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --prerelease \
+              --title "Windows libmpv" \
+              --notes "Rolling prebuilt LGPL-2.1-or-later Windows x86_64 libmpv-2.dll."
+          fi
+          gh release upload "$TAG" \
+            out/mpv-windows/tv-libmpv-windows-x86_64.zip \
+            out/mpv-windows/tv-mpv-metadata.json \
+            out/mpv-windows/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --clobber
