@@ -291,6 +291,11 @@ export function pageBodyKeyboardInset(form: FormFactor, keyboardHeight: number):
   return Math.max(0, keyboardHeight);
 }
 
+/** Bottom clearance (points) that a page's own `<Scroll>` needs above the soft keyboard. */
+export function formKeyboardInset(): number {
+  return pageBodyKeyboardInset(activeForm(), keyboardFrame().height);
+}
+
 /**
  * Scrollable body for list and form pages:
  * - Desktop & TV: left-aligned (`max-w-[760px]`) sharing the exact content gutter spine (`px-6 pt-2` inside Settings, `gutterX() pt-3` otherwise).

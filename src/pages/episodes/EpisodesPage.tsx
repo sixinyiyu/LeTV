@@ -358,23 +358,30 @@ export function EpisodesPage(props: { route: EpisodesRoute }) {
             </If>
 
             <If when={choices().length > 0}>
-              {/* line selector */}
-              <View class={`flex-col ${GAP.compact} ${gutterX()}`}>
-                <Text class="text-[13px] font-semibold text-muted-foreground">{t("episodes.lines")}</Text>
-                <View class="flex-row flex-wrap items-center gap-2">
-                  <Each of={choices()} key={(choice) => choice.key}>
-                    {(choice) => (
-                      <Button
-                        label={`${choice().match.source.name} · ${choice().line.name} · ${t("episodes.episode_count", {
-                          count: choice().line.episodes.length,
-                        })}`}
-                        size="sm"
-                        variant={choice().key === activeLine()?.key ? "primary" : "secondary"}
-                        onPress={() => selectedKey.set(choice().key)}
-                      />
-                    )}
-                  </Each>
+              {/* line selector: one horizontally scrollable row keeps many matched sources from pushing episodes down */}
+              <View class={`flex-col ${GAP.compact}`}>
+                <View class={`flex-row items-center justify-between ${gutterX()}`}>
+                  <Text class="text-[13px] font-semibold text-muted-foreground">{t("episodes.lines")}</Text>
+                  <Text class="text-[12px] text-muted-foreground">
+                    {t("episodes.line_count", { count: choices().length })}
+                  </Text>
                 </View>
+                <Scroll horizontal class="w-full" scrollbar={false}>
+                  <View class="flex-row items-center gap-2 px-4 py-0.5">
+                    <Each of={choices()} key={(choice) => choice.key}>
+                      {(choice) => (
+                        <Button
+                          label={`${choice().match.source.name} · ${choice().line.name} · ${t("episodes.episode_count", {
+                            count: choice().line.episodes.length,
+                          })}`}
+                          size="sm"
+                          variant={choice().key === activeLine()?.key ? "primary" : "secondary"}
+                          onPress={() => selectedKey.set(choice().key)}
+                        />
+                      )}
+                    </Each>
+                  </View>
+                </Scroll>
               </View>
 
               {/* episodes grid */}

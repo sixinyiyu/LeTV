@@ -10,9 +10,11 @@ import {
   Card,
   GAP,
   formFactor,
+  formKeyboardInset,
   gutterX,
   IconButton,
   Spinner,
+  TAP_THROUGH,
   TabBarSpacer,
 } from "../../components/ui";
 import { t, uiLanguage } from "../../core/i18n";
@@ -538,7 +540,7 @@ export function PluginsPage(props: { onBack?: () => void }) {
   };
 
   return (
-    <Scroll class="flex-1">
+    <Scroll class="flex-1" style={formKeyboardInset() > 0 ? { marginBottom: formKeyboardInset() } : undefined} keyboardShouldPersistTaps={TAP_THROUGH} keyboardDismissMode="on-drag">
       <View class={`${GAP.section} py-4`}>
         <View class={`flex-row items-center gap-2 ${gutterX()}`}>
           <If when={props.onBack}>

@@ -10,6 +10,7 @@ import {
   effect,
   type GestureResponderEvent,
   type JSX,
+  keyboardFrame,
   platform,
   reduceMotion,
   signal,
@@ -193,6 +194,7 @@ function BottomBar<T extends string>(props: NavProps<T>) {
   });
 
   return (
+    <If when={keyboardFrame().height <= 0}>
     <View class="absolute inset-x-0 bottom-0 items-center pb-[env(safe-area-inset-bottom)]" style={BOX_NONE}>
       {/* Keep a whisper-light vignette only at the bottom system gesture edge so poster artwork passes unmuted behind the refracting glass capsule. */}
       <View
@@ -274,6 +276,7 @@ function BottomBar<T extends string>(props: NavProps<T>) {
         </View>
       </View>
     </View>
+    </If>
   );
 }
 

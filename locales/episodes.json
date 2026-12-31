@@ -47,5 +47,9 @@
   "episodes.episode_count": {
     "en": "%{count} episodes",
     "zh": "%{count} 集"
+  },
+  "episodes.line_count": {
+    "en": "%{count} lines",
+    "zh": "%{count} 条线路"
   }
 }

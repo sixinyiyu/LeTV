@@ -10,10 +10,12 @@ import {
   Card,
   Empty,
   formFactor,
+  formKeyboardInset,
   GAP,
   gutterX,
   IconButton,
   Spinner,
+  TAP_THROUGH,
   TabBarSpacer,
 } from "../../components/ui";
 import { t, uiLanguage } from "../../core/i18n";
@@ -68,7 +70,7 @@ function configSummary(record: LiveSourceRecord, plugin: PluginInfo | null): str
     (plugin?.manifest.fields ?? []).filter((field) => field.kind === "secret").map((field) => field.name),
   );
   const first = Object.entries(record.config).find(([, value]) => value.trim().length > 0);
-  if (!first) return record.pluginId;
+  if (!first) return "";
   const [key, value] = first;
   return secretFields.has(key) ? `${key}: ••••••••` : value;
 }
@@ -317,7 +319,7 @@ export function LiveSourcesPage(props: { onBack?: () => void }) {
   }
 
   return (
-    <Scroll class="flex-1">
+    <Scroll class="flex-1" style={formKeyboardInset() > 0 ? { marginBottom: formKeyboardInset() } : undefined} keyboardShouldPersistTaps={TAP_THROUGH} keyboardDismissMode="on-drag">
       <View class={`flex-col ${GAP.section} py-4`}>
         <View class={`flex-row items-center gap-2 ${gutterX()}`}>
           <If when={props.onBack}>
@@ -368,9 +370,11 @@ export function LiveSourcesPage(props: { onBack?: () => void }) {
                               <Text class="text-[12px] text-muted-foreground line-clamp-1">
                                 {plugin()?.name ?? t("live.plugin_missing")}
                               </Text>
-                              <Text class="text-[12px] text-muted-foreground line-clamp-1">
-                                {configSummary(source(), plugin())}
-                              </Text>
+                              <If when={configSummary(source(), plugin()).length > 0}>
+                                {(summary) => (
+                                  <Text class="text-[12px] text-muted-foreground line-clamp-1">{summary()}</Text>
+                                )}
+                              </If>
                             </View>
                             <If when={checking() === source().id}>
                               <Spinner size="sm" tone="muted" />

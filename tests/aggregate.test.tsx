@@ -129,3 +129,40 @@ test("regular live source form detects an aggregate JSON URL and imports its ite
   expect(sources[0].name).toBe("演示聚合直播源");
   expect(sources[0].pluginId).toBe("live_m3u");
 });
+
+test("phone live aggregate import works while the keyboard and floating dock are up", async () => {
+  const playlist = "#EXTM3U\n#EXTINF:-1 group-title=\"央视\",CCTV-1\nhttp://stream.example.com/cctv1.m3u8\n";
+  const aggregateUrl = "https://gh-proxy.com/https://raw.githubusercontent.com/sixinyiyu/LeTV_plugins/main/live.json";
+  const network = {
+    [`GET ${aggregateUrl}`]: {
+      body: {
+        desc: "聚合直播源：演示直播源",
+        items: [{ name: "演示聚合直播源", url: "live/demo.m3u", digest: digest(playlist) }],
+      },
+    },
+    "GET https://gh-proxy.com/https://raw.githubusercontent.com/sixinyiyu/LeTV_plugins/main/live/demo.m3u": { body: playlist },
+  };
+  const app = await open("../App.tsx", { locale: "zh-CN", network, width: 360, height: 800 });
+  await app.waitFor("首页");
+  await app.press("role:tab[设置]");
+  await app.waitFor("设置");
+  await app.scroll("直播源", 1200);
+  await app.press("直播源");
+  await app.waitFor("添加直播源");
+  const input = "text:直播源地址（如 https://example.com/tv.m3u 或 iptv.txt）";
+  await app.type(input, aggregateUrl);
+  await app.setKeyboardHeight(300);
+
+  // The IME replaces the floating bottom navigation instead of stacking over the form.
+  expect(app.count("id:bottom-tab-track")).toBe(0);
+  await app.scroll(input, 800);
+  const parse = app.layout("role:button[解析 / 导入]");
+  expect(parse).not.toBeNull();
+  if (parse) expect(parse.y + parse.height).toBeLessThanOrEqual(800 - 300 + 0.5);
+  await app.press("role:button[解析 / 导入]");
+  await app.waitUntil(() => JSON.parse(app.storage()["letv.live-sources.v1"] ?? "[]").length === 1);
+  expect(JSON.parse(app.storage()["letv.live-sources.v1"] ?? "[]")[0].name).toBe("演示聚合直播源");
+
+  await app.setKeyboardHeight(0);
+  await app.waitFor("id:bottom-tab-track");
+});

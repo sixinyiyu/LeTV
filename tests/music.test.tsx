@@ -184,3 +184,33 @@ test("a music plugin can be installed, added as a source and played with lyrics"
   await app.waitFor("正在播放");
   expect(app.enabled("role:button[暂停]")).toBe(true);
 });
+
+test("phone music source cards hide plugin ids and keep row actions together", async () => {
+  const app = await open("../App.tsx", {
+    locale: "zh-CN",
+    width: 360,
+    height: 800,
+    storage: {
+      "letv.music-sources.v1": JSON.stringify([
+        { id: "music-udio-1", pluginId: "music-udio", name: "Udio 音乐", config: {}, addedAt: 1 },
+      ]),
+    },
+  });
+  await app.waitFor("首页");
+  await app.press("role:tab[音乐]");
+  await app.press("role:button[音乐源设置] >> nth=0");
+  await app.waitFor("已配置 1 个音乐源");
+
+  expect(app.shows("music-udio")).toBe(false);
+  const refresh = app.layout("role:button[测试]");
+  const remove = app.layout("role:button[删除]");
+  expect(refresh).not.toBeNull();
+  expect(remove).not.toBeNull();
+  if (refresh && remove) {
+    expect(remove.y).toBe(refresh.y);
+    expect(remove.x).toBeGreaterThan(refresh.x);
+    expect(remove.x + remove.width).toBeLessThanOrEqual(360 - 16 + 1);
+  }
+  // Only the page header keeps the shortcut; the card no longer repeats it beside refresh/delete.
+  expect(app.count("role:button[打开音乐]")).toBe(1);
+});
