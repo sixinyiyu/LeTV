@@ -455,7 +455,15 @@ test("video player shows quality control only for multi-quality streams", async 
   await app.press("可拖动视频");
   await app.waitFor("id:video-progress");
   await app.nativeEvent("id:player-native", "load", {});
+  expect(app.count("role:button[倍速 1x]")).toBe(0);
   expect(app.count("role:button[清晰度 自动]")).toBe(0);
+
+  // Options live in the playback-settings sheet; quality only appears once multiple qualities are reported.
+  await app.press("role:button[播放设置]");
+  await app.waitFor("播放速度");
+  expect(app.shows("清晰度")).toBe(false);
+  await app.press("role:button[关闭] >> nth=0");
+  await app.waitUntil(() => !app.shows("播放速度"));
 
   await app.nativeEvent("id:player-native", "tracks", {
     audio: [],
@@ -463,13 +471,20 @@ test("video player shows quality control only for multi-quality streams", async 
     textOff: true,
     video: [1080, 720, 480],
   });
-  await app.waitFor("清晰度 自动");
-  await app.press("清晰度 自动");
+  await app.press("role:button[播放设置]");
+  await app.waitFor("清晰度");
+  expect(app.shows("自动")).toBe(true);
+  await app.press("role:button[1080P]");
   await app.waitUntil(() => {
     const native = app.nativeProps("id:player-native");
     return (native?.props as { quality?: unknown } | undefined)?.quality === 1080;
   });
-  await app.waitFor("清晰度 1080P");
+
+  const rateBefore = (app.nativeCommands("id:player-native") ?? []).filter((command) => command.name === "rate").length;
+  await app.press("role:button[1.25x]");
+  await app.waitUntil(
+    () => (app.nativeCommands("id:player-native") ?? []).filter((command) => command.name === "rate").length > rateBefore,
+  );
 
   await app.nativeEvent("id:player-native", "tracks", {
     audio: [],
@@ -477,7 +492,9 @@ test("video player shows quality control only for multi-quality streams", async 
     textOff: true,
     video: [720],
   });
-  await app.waitUntil(() => app.count("role:button[清晰度 自动]") === 0);
+  await app.waitUntil(() => app.count("role:button[1080P]") === 0);
+  await app.press("role:button[关闭] >> nth=0");
+  await app.waitUntil(() => !app.shows("播放速度"));
 });
 
 test("TV video player auto-hides controls and reveals them on demand", async () => {

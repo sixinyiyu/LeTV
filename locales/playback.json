@@ -80,6 +80,14 @@
     "en": "Unmute",
     "zh": "取消静音"
   },
+  "playback.settings": {
+    "en": "Playback settings",
+    "zh": "播放设置"
+  },
+  "playback.quality": {
+    "en": "Quality",
+    "zh": "清晰度"
+  },
   "playback.speed": {
     "en": "Playback speed",
     "zh": "播放速度"

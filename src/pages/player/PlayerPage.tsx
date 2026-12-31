@@ -6,7 +6,7 @@ import type { MediaSubtitle, PlayMedia } from "tv-player";
 import type { Resolved } from "tv-native";
 import { AppImage } from "../../components/AppImage";
 import { NativePlayer, type NativePlayerTracks } from "../../components/NativePlayer";
-import { Button, Empty, formFactor, GAP, IconButton, Page, Pressable, Spinner } from "../../components/ui";
+import { Button, Chip, Empty, formFactor, GAP, IconButton, Page, Pressable, Spinner } from "../../components/ui";
 import { t, uiLanguage } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
 import { findHistory, recordHistory, resumePosition } from "../../core/playback/history";
@@ -32,6 +32,27 @@ function formatTime(seconds: number): string {
   const mm = String(m).padStart(2, "0");
   const ss = String(s).padStart(2, "0");
   return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
+function ChoiceChips<T extends string | number>(props: {
+  value: T;
+  choices: readonly { id: T; label: string }[];
+  onChoose: (id: T) => void;
+}) {
+  return (
+    <View class="flex-row flex-wrap items-center gap-2">
+      <Each of={props.choices} key={(choice) => String(choice.id)}>
+        {(choice) => (
+          <Chip
+            label={choice().label}
+            accessibilityLabel={choice().label}
+            selected={props.value === choice().id}
+            onPress={() => props.onChoose(choice().id)}
+          />
+        )}
+      </Each>
+    </View>
+  );
 }
 
 export function PlayerPage() {
@@ -131,15 +152,16 @@ export function PlayerPage() {
   };
   const paused = signal(false);
   const showPlaylist = signal(false);
+  const showSettings = signal(false);
   const controlsVisible = signal(true);
   let controlsTimer: ReturnType<typeof setTimeout> | null = null;
   const muted = signal(false);
   const qualityHeights = signal<number[]>([]);
   const qualityChoice = signal<"auto" | number>("auto");
-  const qualityLabel = () => {
-    const choice = qualityChoice();
-    return choice === "auto" ? t("playback.quality_auto") : `${choice}P`;
-  };
+  const qualityOptions = (): { id: "auto" | number; label: string }[] => [
+    { id: "auto", label: t("playback.quality_auto") },
+    ...qualityHeights().map((height) => ({ id: height as number, label: `${height}P` })),
+  ];
   const handleTracks = (tracks: NativePlayerTracks) => {
     const raw = Array.isArray(tracks?.video) ? tracks.video : [];
     const heights = [...new Set(raw.filter((height) => Number.isFinite(height) && height > 0).map((height) => Math.round(height)))].sort(
@@ -149,22 +171,21 @@ export function PlayerPage() {
     const choice = qualityChoice();
     if (choice !== "auto" && !heights.includes(choice)) qualityChoice.set("auto");
   };
-  const cycleQuality = () => {
+  const chooseQuality = (next: "auto" | number) => {
     showControls();
-    const options: ("auto" | number)[] = ["auto", ...qualityHeights()];
-    const index = options.indexOf(qualityChoice());
-    qualityChoice.set(options[(index + 1) % options.length] ?? "auto");
+    qualityChoice.set(next);
   };
   const rates = [0.75, 1, 1.25, 1.5, 2];
   const rateIndex = signal(1);
   const rate = () => rates[rateIndex()] ?? 1;
-  const rateLabel = () => rate().toFixed(2).replace(/\.?0+$/, "");
+  const rateText = (value: number) => value.toFixed(2).replace(/\.?0+$/, "");
   const applyRate = () => playerRef?.command("rate", rate());
-  const cycleRate = () => {
+  const chooseRate = (next: number) => {
+    const index = rates.indexOf(next);
+    if (index < 0) return;
     showControls();
-    const next = (rateIndex() + 1) % rates.length;
-    rateIndex.set(next);
-    playerRef?.command("rate", rates[next] ?? 1);
+    rateIndex.set(index);
+    playerRef?.command("rate", rates[index] ?? 1);
   };
   const buffering = signal(false);
   const error = signal<string | null>(null);
@@ -296,7 +317,7 @@ export function PlayerPage() {
   };
   const controlsDisabled = () => !loaded() || error() !== null;
   /** Controls stay pinned while the player is not actively playing or the user is interacting with a panel. */
-  const controlsPinned = () => !loaded() || paused() || buffering() || error() !== null || showPlaylist();
+  const controlsPinned = () => !loaded() || paused() || buffering() || error() !== null || showPlaylist() || showSettings();
   const controlsShown = () => controlsVisible() || controlsPinned();
   const clearControlsTimer = () => {
     if (controlsTimer !== null) {
@@ -419,7 +440,22 @@ export function PlayerPage() {
   };
 
   return (
-    <Page title={session()?.title ?? t("playback.playing")} bar="none" popOnBack>
+    <Page
+      title={session()?.title ?? t("playback.playing")}
+      bar="none"
+      popOnBack={!showPlaylist() && !showSettings()}
+      onBackPress={() => {
+        if (showPlaylist()) {
+          showPlaylist.set(false);
+          return;
+        }
+        if (showSettings()) {
+          showSettings.set(false);
+          return;
+        }
+        leave();
+      }}
+    >
       <View
         class="flex-1 bg-player"
         onMouseEnter={() => showControls()}
@@ -570,12 +606,28 @@ export function PlayerPage() {
                     </View>
                   </View>
                   <IconButton
+                    icon="gear"
+                    label={t("playback.settings")}
+                    variant="scrim"
+                    tone="on-scrim"
+                    size={compact() ? "sm" : "md"}
+                    onPress={() => {
+                      showControls();
+                      showPlaylist.set(false);
+                      showSettings.set(true);
+                    }}
+                  />
+                  <IconButton
                     icon="list"
                     label={t("playback.playlist")}
                     variant="scrim"
                     tone="on-scrim"
                     size={compact() ? "sm" : "md"}
-                    onPress={() => showPlaylist.set(true)}
+                    onPress={() => {
+                      showControls();
+                      showSettings.set(false);
+                      showPlaylist.set(true);
+                    }}
                   />
                 </View>
 
@@ -641,20 +693,6 @@ export function PlayerPage() {
                           variant="scrim"
                           onPress={() => muted.set(!muted())}
                         />
-                        <Button
-                          label={t("playback.speed_value", { rate: rateLabel() })}
-                          size="sm"
-                          variant="secondary"
-                          onPress={cycleRate}
-                        />
-                        <If when={qualityHeights().length >= 2}>
-                          <Button
-                            label={t("playback.quality_value", { quality: qualityLabel() })}
-                            size="sm"
-                            variant="secondary"
-                            onPress={cycleQuality}
-                          />
-                        </If>
                       </View>
                     </If>
                     <View class="flex-row items-center justify-center gap-2">
@@ -692,7 +730,15 @@ export function PlayerPage() {
                     <If when={!compact()}>
                       <View class="flex-row items-center gap-2">
                         <If when={tv()}>
-                          <IconButton icon="list" label={t("playback.playlist")} variant="scrim" onPress={() => showPlaylist.set(true)} />
+                          <IconButton
+                            icon="list"
+                            label={t("playback.playlist")}
+                            variant="scrim"
+                            onPress={() => {
+                              showSettings.set(false);
+                              showPlaylist.set(true);
+                            }}
+                          />
                         </If>
                       </View>
                     </If>
@@ -707,20 +753,6 @@ export function PlayerPage() {
                           size="sm"
                           onPress={() => muted.set(!muted())}
                         />
-                        <Button
-                          label={t("playback.speed_value", { rate: rateLabel() })}
-                          size="sm"
-                          variant="secondary"
-                          onPress={cycleRate}
-                        />
-                        <If when={qualityHeights().length >= 2}>
-                          <Button
-                            label={t("playback.quality_value", { quality: qualityLabel() })}
-                            size="sm"
-                            variant="secondary"
-                            onPress={cycleQuality}
-                          />
-                        </If>
                       </View>
                       <Text class="text-[11px] text-muted-foreground line-clamp-1">{item()?.episodeName ?? ""}</Text>
                     </View>
@@ -790,6 +822,60 @@ export function PlayerPage() {
                       </View>
                     );
                   }}
+                </If>
+
+                {/* Playback settings: speed and quality live here rather than crowding the transport bar. */}
+                <If when={showSettings()}>
+                  <View
+                    class={`absolute inset-0 ${
+                      compact() ? "flex-col justify-end" : "flex-row justify-end"
+                    } bg-scrim`}
+                  >
+                    <Pressable
+                      class="flex-1"
+                      onPress={() => showSettings.set(false)}
+                      accessibilityLabel={t("common.close")}
+                    >
+                      <View class="flex-1" />
+                    </Pressable>
+                    <View
+                      class={`bg-background ${
+                        compact()
+                          ? "w-full rounded-t-2xl border-t border-border p-5"
+                          : "h-full w-[380px] border-l border-border p-5"
+                      }`}
+                    >
+                      <View class="flex-row items-center justify-between pb-4">
+                        <Text class="text-[18px] font-bold text-foreground">{t("playback.settings")}</Text>
+                        <IconButton
+                          icon="close"
+                          label={t("common.close")}
+                          variant="ghost"
+                          onPress={() => showSettings.set(false)}
+                        />
+                      </View>
+                      <View class="flex-col gap-5">
+                        <View class="flex-col gap-2">
+                          <Text class="text-[12px] font-semibold text-muted-foreground">{t("playback.speed")}</Text>
+                          <ChoiceChips
+                            value={rate()}
+                            choices={rates.map((value) => ({ id: value, label: `${rateText(value)}x` }))}
+                            onChoose={chooseRate}
+                          />
+                        </View>
+                        <If when={qualityHeights().length >= 2}>
+                          <View class="flex-col gap-2">
+                            <Text class="text-[12px] font-semibold text-muted-foreground">{t("playback.quality")}</Text>
+                            <ChoiceChips
+                              value={qualityChoice()}
+                              choices={qualityOptions()}
+                              onChoose={chooseQuality}
+                            />
+                          </View>
+                        </If>
+                      </View>
+                    </View>
+                  </View>
                 </If>
               </>
             )}

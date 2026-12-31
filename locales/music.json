@@ -252,6 +252,14 @@
     "en": "Exit full screen",
     "zh": "退出全屏"
   },
+  "music.quality_setting": {
+    "en": "Audio quality",
+    "zh": "音质"
+  },
+  "music.playback_mode": {
+    "en": "Playback order",
+    "zh": "播放顺序"
+  },
   "music.quality_low": {
     "en": "Data saver",
     "zh": "流畅"

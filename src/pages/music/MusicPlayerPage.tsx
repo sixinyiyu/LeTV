@@ -5,10 +5,10 @@ import { Slider } from "nsh/base";
 import { AppImage } from "../../components/AppImage";
 import {
   Button,
+  Chip,
   Empty,
   gutterX,
   IconButton,
-  type IconName,
   Page,
   Pressable,
   Spinner,
@@ -19,13 +19,17 @@ import {
   fetchLrclibLyrics,
   findMusicSource,
   musicPluginOf,
+  MUSIC_PLAYBACK_MODES,
+  MUSIC_QUALITIES,
   musicPlaybackModePref,
   musicPlayerThemePref,
   musicQualityPref,
   onlineLyricsPref,
   parseLyrics,
   resolveMusicLyrics,
+  setMusicPlaybackModePref,
   setMusicPlayerThemePref,
+  setMusicQualityPref,
   type MusicPlaybackMode,
   type MusicPlayerTheme,
   type MusicQuality,
@@ -38,8 +42,6 @@ import {
   musicControlsDisabled as controlsDisabled,
   musicCurrentItem,
   musicCurrentTime as currentTime,
-  musicCycleMode,
-  musicCycleQuality,
   musicDuration as duration,
   musicFallbackBusy as fallbackBusy,
   musicLoaded,
@@ -92,12 +94,6 @@ function modeLabel(mode: MusicPlaybackMode): string {
     default:
       return t("music.mode_sequential");
   }
-}
-
-function modeIcon(mode: MusicPlaybackMode): IconName {
-  if (mode === "repeat-one") return "repeat-one";
-  if (mode === "shuffle") return "shuffle";
-  return "repeat";
 }
 
 function themeLabel(theme: MusicPlayerTheme): string {
@@ -194,6 +190,27 @@ function ProgressBar(props: {
           {formatTime(props.duration)}
         </Text>
       </View>
+    </View>
+  );
+}
+
+function ChoiceChips<T extends string>(props: {
+  value: T;
+  choices: readonly { id: T; label: string }[];
+  onChoose: (id: T) => void;
+}) {
+  return (
+    <View class="flex-row flex-wrap items-center gap-2">
+      <Each of={props.choices} key={(choice) => choice.id}>
+        {(choice) => (
+          <Chip
+            label={choice().label}
+            accessibilityLabel={choice().label}
+            selected={props.value === choice().id}
+            onPress={() => props.onChoose(choice().id)}
+          />
+        )}
+      </Each>
     </View>
   );
 }
@@ -315,6 +332,7 @@ export function MusicPlayerPage() {
   const immersive = signal(false);
   const showQueue = signal(false);
   const showTheme = signal(false);
+  const showSettings = signal(false);
   const controlsVisible = signal(true);
   let controlsTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -361,7 +379,7 @@ export function MusicPlayerPage() {
   };
   /** Controls stay pinned while the music is not actively playing or the user is interacting with a panel. */
   const controlsPinned = () =>
-    !session() || !musicLoaded() || paused() || fallbackBusy() || playbackLoading() || playbackError() !== null || showQueue() || showTheme();
+    !session() || !musicLoaded() || paused() || fallbackBusy() || playbackLoading() || playbackError() !== null || showQueue() || showTheme() || showSettings();
   const controlsShown = () => controlsVisible() || controlsPinned();
   const clearControlsTimer = () => {
     if (controlsTimer !== null) {
@@ -422,18 +440,25 @@ export function MusicPlayerPage() {
     showControls();
     musicTogglePlay();
   };
-  const cycleQuality = () => {
-    showControls();
-    musicCycleQuality();
-  };
-  const cycleMode = () => {
-    showControls();
-    musicCycleMode();
-  };
   const openTheme = () => {
     showControls();
     showQueue.set(false);
+    showSettings.set(false);
     showTheme.set(true);
+  };
+  const openSettings = () => {
+    showControls();
+    showQueue.set(false);
+    showTheme.set(false);
+    showSettings.set(true);
+  };
+  const chooseQuality = (next: MusicQuality) => {
+    showControls();
+    setMusicQualityPref(next);
+  };
+  const chooseMode = (next: MusicPlaybackMode) => {
+    showControls();
+    setMusicPlaybackModePref(next);
   };
   const chooseTheme = (next: MusicPlayerTheme) => {
     setMusicPlayerThemePref(next);
@@ -459,7 +484,7 @@ export function MusicPlayerPage() {
     <Page
       title={title()}
       bar="none"
-      popOnBack={!immersive() && !showQueue() && !showTheme()}
+      popOnBack={!immersive() && !showQueue() && !showTheme() && !showSettings()}
       onBackPress={() => {
         if (showQueue()) {
           showQueue.set(false);
@@ -467,6 +492,10 @@ export function MusicPlayerPage() {
         }
         if (showTheme()) {
           showTheme.set(false);
+          return;
+        }
+        if (showSettings()) {
+          showSettings.set(false);
           return;
         }
         if (immersive()) {
@@ -570,6 +599,14 @@ export function MusicPlayerPage() {
                     </View>
                   </View>
                   <View class="flex-row items-center gap-2">
+                    <IconButton
+                      icon="gear"
+                      label={t("playback.settings")}
+                      variant="scrim"
+                      tone="on-scrim"
+                      size={wide() ? "md" : "sm"}
+                      onPress={openSettings}
+                    />
                     <Pressable
                       accessibilityLabel={t("music.theme_button", { theme: themeLabel(theme()) })}
                       class={`${wide() ? "size-11" : "size-9"} items-center justify-center rounded-full`}
@@ -589,6 +626,7 @@ export function MusicPlayerPage() {
                         size="md"
                         onPress={() => {
                           showControls();
+                          showSettings.set(false);
                           showTheme.set(false);
                           showQueue.set(true);
                         }}
@@ -605,6 +643,7 @@ export function MusicPlayerPage() {
                           showControls();
                           showQueue.set(false);
                           showTheme.set(false);
+                          showSettings.set(false);
                           immersive.set(true);
                         }}
                       />
@@ -664,56 +703,21 @@ export function MusicPlayerPage() {
                     warm={ambient()}
                   />
                   <If when={wide()}>
-                    <View class="flex-row items-center justify-between gap-3 pt-2">
-                      <View class="w-[220px] flex-row items-center gap-2">
-                        <Button
-                          label={qualityLabel(quality())}
-                          icon="gauge"
-                          size="sm"
-                          variant="secondary"
-                          onPress={cycleQuality}
-                        />
-                        <Button
-                          label={modeLabel(mode())}
-                          icon={modeIcon(mode())}
-                          size="sm"
-                          variant="secondary"
-                          onPress={cycleMode}
-                        />
-                      </View>
-                      <View class="flex-1 flex-row items-center justify-center">
-                        <Transport
-                          paused={paused()}
-                          canPrev={canPrev()}
-                          canNext={canNext()}
-                          disabled={controlsDisabled()}
-                          compact={false}
-                          onPrev={previous}
-                          onNext={next}
-                          onToggle={togglePlay}
-                          warm={ambient()}
-                        />
-                      </View>
-                      <View class="w-[220px]" />
+                    <View class="pt-2">
+                      <Transport
+                        paused={paused()}
+                        canPrev={canPrev()}
+                        canNext={canNext()}
+                        disabled={controlsDisabled()}
+                        compact={false}
+                        onPrev={previous}
+                        onNext={next}
+                        onToggle={togglePlay}
+                        warm={ambient()}
+                      />
                     </View>
                   </If>
                   <If when={!wide()}>
-                    <View class="flex-row items-center justify-between gap-2 pt-1">
-                      <Button
-                        label={qualityLabel(quality())}
-                        icon="gauge"
-                        size="sm"
-                        variant="secondary"
-                        onPress={cycleQuality}
-                      />
-                      <Button
-                        label={modeLabel(mode())}
-                        icon={modeIcon(mode())}
-                        size="sm"
-                        variant="secondary"
-                        onPress={cycleMode}
-                      />
-                    </View>
                     <View class="pt-2">
                       <Transport
                         paused={paused()}
@@ -726,6 +730,7 @@ export function MusicPlayerPage() {
                         onToggle={togglePlay}
                         onPlaylist={() => {
                           showControls();
+                          showSettings.set(false);
                           showTheme.set(false);
                           showQueue.set(true);
                         }}
@@ -944,6 +949,58 @@ export function MusicPlayerPage() {
                   hint={themeHint("dark")}
                   onSelect={chooseTheme}
                 />
+              </View>
+            </View>
+          </View>
+        </If>
+
+        {/* Playback settings: quality and playback order live here rather than crowding the transport bar. */}
+        <If when={showSettings()}>
+          <View class={`absolute inset-0 ${wide() ? "flex-row justify-end" : "flex-col justify-end"} bg-scrim`}>
+            <Pressable
+              class="flex-1"
+              onPress={() => showSettings.set(false)}
+              accessibilityLabel={t("common.close")}
+            >
+              <View class="flex-1" />
+            </Pressable>
+            <View
+              class={`bg-background ${
+                wide()
+                  ? "h-full w-[380px] border-l border-border p-5"
+                  : "w-full rounded-t-2xl border-t border-border p-5"
+              }`}
+            >
+              <View class="flex-row items-center justify-between pb-4">
+                <Text class="text-[18px] font-bold text-foreground">{t("playback.settings")}</Text>
+                <IconButton
+                  icon="close"
+                  label={t("common.close")}
+                  variant="ghost"
+                  onPress={() => showSettings.set(false)}
+                />
+              </View>
+              <View class="flex-col gap-5">
+                <View class="flex-col gap-2">
+                  <Text class="text-[12px] font-semibold text-muted-foreground">
+                    {t("music.quality_setting")}
+                  </Text>
+                  <ChoiceChips
+                    value={quality()}
+                    choices={MUSIC_QUALITIES.map((id) => ({ id, label: qualityLabel(id) }))}
+                    onChoose={chooseQuality}
+                  />
+                </View>
+                <View class="flex-col gap-2">
+                  <Text class="text-[12px] font-semibold text-muted-foreground">
+                    {t("music.playback_mode")}
+                  </Text>
+                  <ChoiceChips
+                    value={mode()}
+                    choices={MUSIC_PLAYBACK_MODES.map((id) => ({ id, label: modeLabel(id) }))}
+                    onChoose={chooseMode}
+                  />
+                </View>
               </View>
             </View>
           </View>

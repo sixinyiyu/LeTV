@@ -98,8 +98,8 @@ test("a music plugin can be installed, added as a source and played with lyrics"
   expect(app.enabled("role:button[暂停]")).toBe(false);
   await app.nativeEvent("id:music-player-native", "load", {});
   await app.waitUntil(() => app.enabled("role:button[暂停]"));
-  expect(app.shows("标准")).toBe(true);
-  expect(app.shows("顺序播放")).toBe(true);
+  expect(app.shows("标准")).toBe(false);
+  expect(app.shows("顺序播放")).toBe(false);
   expect(app.shows("演示音乐")).toBe(false);
   await app.waitUntil(() => {
     const native = app.nativeProps("id:music-player-native");
@@ -119,7 +119,8 @@ test("a music plugin can be installed, added as a source and played with lyrics"
   expect(app.shows("标准")).toBe(false);
   await app.press("role:button[显示或隐藏播放控制]");
   await app.waitFor("正在播放");
-  expect(app.shows("标准")).toBe(true);
+  expect(app.shows("标准")).toBe(false);
+  expect(app.shows("播放设置")).toBe(true);
 
   // The player theme opens a two-card chooser, applies the pick, and keeps playing.
   expect(app.shows("播放器主题：极夜暖金")).toBe(true);
@@ -129,7 +130,7 @@ test("a music plugin can be installed, added as a source and played with lyrics"
   await app.press("role:button[静谧深黑]");
   await app.waitFor("播放器主题：静谧深黑");
   expect(app.shows("故事的小黄花")).toBe(true);
-  expect(app.shows("标准")).toBe(true);
+  expect(app.shows("标准")).toBe(false);
   await app.press("role:button[播放器主题：静谧深黑]");
   await app.waitFor("纯黑背景，白色歌词与绿色控件");
   await app.press("role:button[极夜暖金]");
@@ -141,8 +142,12 @@ test("a music plugin can be installed, added as a source and played with lyrics"
   expect(app.shows("−10秒")).toBe(false);
   expect(app.shows("+10秒")).toBe(false);
 
-  await app.press("role:button[标准]");
-  await app.waitFor("高品质");
+  await app.press("role:button[播放设置]");
+  await app.waitFor("音质");
+  expect(app.shows("标准")).toBe(true);
+  expect(app.shows("顺序播放")).toBe(true);
+  await app.press("role:button[高品质]");
+  await app.waitUntil(() => app.storage()["letv.music-quality.v1"] === '"high"');
   await app.waitUntil(() => {
     const native = app.nativeProps("id:music-player-native");
     const media = (native?.props as { media?: { url?: string } } | undefined)?.media;
@@ -151,10 +156,11 @@ test("a music plugin can be installed, added as a source and played with lyrics"
   await app.nativeEvent("id:music-player-native", "load", {});
   await app.waitUntil(() => app.enabled("role:button[暂停]"));
 
-  await app.press("role:button[顺序播放]");
-  await app.waitFor("单曲循环");
   await app.press("role:button[单曲循环]");
-  await app.waitFor("随机播放");
+  await app.press("role:button[随机播放]");
+  await app.waitUntil(() => app.storage()["letv.music-playback-mode.v1"] === '"shuffle"');
+  await app.press("role:button[关闭] >> nth=0");
+  await app.waitUntil(() => !app.shows("音质"));
 
   await app.press("role:button[播放列表]");
   await app.waitFor("1 首");
