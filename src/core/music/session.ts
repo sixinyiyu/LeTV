@@ -3,6 +3,7 @@
 import { signal } from "nsh";
 import type { MusicItem } from "tv-native";
 import type { MusicPlaybackMode } from "./prefs";
+import { recordMusicRecent } from "./library";
 
 /** One queued track with the source that can resolve its playback URL. */
 export interface MusicPlayItem {
@@ -26,15 +27,17 @@ export const musicSession = (): MusicSession | null => sessionStore();
 /** Starts playing `items` at `index`. */
 export function startMusicPlayback(title: string, items: MusicPlayItem[], index = 0): void {
   if (items.length === 0) return;
-  sessionStore.set({ title, items, index: Math.min(Math.max(0, index), items.length - 1) });
+  const safeIndex = Math.min(Math.max(0, index), items.length - 1);
+  sessionStore.set({ title, items, index: safeIndex });
+  recordMusicRecent(items[safeIndex]);
 }
 
 /** Switches to another item in the queue. */
 export function selectMusicIndex(index: number): void {
-  sessionStore.update((current) => {
-    if (!current || index < 0 || index >= current.items.length) return current;
-    return { ...current, index };
-  });
+  const current = sessionStore();
+  if (!current || index < 0 || index >= current.items.length) return;
+  sessionStore.set({ ...current, index });
+  recordMusicRecent(current.items[index]);
 }
 
 /** Stops playback and drops the queue. */

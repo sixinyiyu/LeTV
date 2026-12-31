@@ -347,5 +347,245 @@
   "music.parsing": {
     "en": "Parsing…",
     "zh": "正在解析…"
+  },
+  "music.recent_title": {
+    "en": "Recently played",
+    "zh": "最近播放"
+  },
+  "music.recent_empty": {
+    "en": "No recent plays yet",
+    "zh": "还没有最近播放"
+  },
+  "music.recent_empty_hint": {
+    "en": "Songs you play will show up here.",
+    "zh": "搜索并播放歌曲后，听过的音乐会记录在这里。"
+  },
+  "music.recent_view_all": {
+    "en": "View all",
+    "zh": "查看全部"
+  },
+  "music.recent_play_all": {
+    "en": "Play all",
+    "zh": "全部播放"
+  },
+  "music.recent_clear": {
+    "en": "Clear",
+    "zh": "清空"
+  },
+  "music.recent_clear_confirm": {
+    "en": "Clear recent plays?",
+    "zh": "清空最近播放？"
+  },
+  "music.recent_clear_description": {
+    "en": "Playlists and the current playback are not affected.",
+    "zh": "清空后不会影响歌单和当前播放。"
+  },
+  "music.recent_cleared": {
+    "en": "Recent plays cleared",
+    "zh": "已清空最近播放"
+  },
+  "music.recent_delete": {
+    "en": "Remove from history",
+    "zh": "删除播放记录"
+  },
+  "music.recent_delete_confirm": {
+    "en": "Remove this play record?",
+    "zh": "删除播放记录？"
+  },
+  "music.recent_delete_description": {
+    "en": "“%{title}” will be removed from recent plays. Playlists and the current playback are not affected.",
+    "zh": "「%{title}」会从最近播放中移除，不会影响歌单和当前播放。"
+  },
+  "music.recent_deleted": {
+    "en": "Removed “%{title}” from recent plays",
+    "zh": "已删除「%{title}」的播放记录"
+  },
+  "music.recent_summary": {
+    "en": "%{count} songs · the latest %{shown} are shown on the music home",
+    "zh": "共 %{count} 首 · 音乐首页展示最近 %{shown} 首"
+  },
+  "music.playlists_title": {
+    "en": "My playlists",
+    "zh": "我的歌单"
+  },
+  "music.playlists_empty": {
+    "en": "No playlists yet",
+    "zh": "还没有歌单"
+  },
+  "music.playlists_empty_hint": {
+    "en": "Create a playlist to keep the songs you want to hear again.",
+    "zh": "新建歌单，把想反复听的歌放在一起。"
+  },
+  "music.playlist_new": {
+    "en": "New playlist",
+    "zh": "新建歌单"
+  },
+  "music.playlist_create": {
+    "en": "Create",
+    "zh": "创建"
+  },
+  "music.playlist_name_placeholder": {
+    "en": "Playlist name",
+    "zh": "歌单名称"
+  },
+  "music.playlist_name_empty": {
+    "en": "Enter a playlist name",
+    "zh": "歌单名称不能为空"
+  },
+  "music.playlist_name_duplicate": {
+    "en": "A playlist named “%{name}” already exists",
+    "zh": "已经有「%{name}」这个歌单了"
+  },
+  "music.playlist_created": {
+    "en": "Created playlist “%{name}”",
+    "zh": "已创建歌单「%{name}」"
+  },
+  "music.playlist_rename": {
+    "en": "Rename",
+    "zh": "重命名"
+  },
+  "music.playlist_renamed": {
+    "en": "Playlist renamed to “%{name}”",
+    "zh": "已将歌单重命名为「%{name}」"
+  },
+  "music.playlist_delete": {
+    "en": "Delete playlist",
+    "zh": "删除歌单"
+  },
+  "music.playlist_delete_confirm": {
+    "en": "Delete playlist “%{name}”?",
+    "zh": "删除歌单「%{name}」？"
+  },
+  "music.playlist_delete_description": {
+    "en": "Songs are removed from this playlist only; nothing is deleted from music sources.",
+    "zh": "歌单里的歌曲会从歌单移除，不会删除音乐源里的歌曲。"
+  },
+  "music.playlist_deleted": {
+    "en": "Deleted playlist “%{name}”",
+    "zh": "已删除歌单「%{name}」"
+  },
+  "music.playlist_play_all": {
+    "en": "Play all",
+    "zh": "播放全部"
+  },
+  "music.playlist_add_songs": {
+    "en": "Add songs",
+    "zh": "添加歌曲"
+  },
+  "music.playlist_add_songs_hint": {
+    "en": "Adding songs to “%{name}”: search, then press and hold a song to add it.",
+    "zh": "正在向「%{name}」添加歌曲：搜索后长按歌曲即可加入。"
+  },
+  "music.playlist_empty": {
+    "en": "This playlist is empty",
+    "zh": "歌单还是空的"
+  },
+  "music.playlist_empty_hint": {
+    "en": "Search for songs and press and hold to add them, or use “Add songs”.",
+    "zh": "搜索歌曲后长按加入歌单，或者点击「添加歌曲」。"
+  },
+  "music.playlist_add_to": {
+    "en": "Add to playlist",
+    "zh": "添加到歌单"
+  },
+  "music.playlist_add_to_named": {
+    "en": "Add to “%{name}”",
+    "zh": "添加到「%{name}」"
+  },
+  "music.playlist_added": {
+    "en": "Added “%{title}” to “%{name}”",
+    "zh": "已把「%{title}」加入「%{name}」"
+  },
+  "music.playlist_already_added": {
+    "en": "“%{title}” is already in “%{name}”",
+    "zh": "「%{title}」已经在「%{name}」里了"
+  },
+  "music.playlist_pick_title": {
+    "en": "Add to playlist",
+    "zh": "添加到歌单"
+  },
+  "music.playlist_pick_hint": {
+    "en": "Choose a playlist for “%{title}”",
+    "zh": "为「%{title}」选择要加入的歌单"
+  },
+  "music.playlist_pick_empty": {
+    "en": "No playlists yet. Create one and add this song.",
+    "zh": "还没有歌单，新建一个并添加这首歌吧。"
+  },
+  "music.playlist_remove_track": {
+    "en": "Remove from playlist",
+    "zh": "从歌单移除"
+  },
+  "music.playlist_track_removed": {
+    "en": "Removed “%{title}” from the playlist",
+    "zh": "已从歌单移除「%{title}」"
+  },
+  "music.playlist_move_up": {
+    "en": "Move up",
+    "zh": "上移"
+  },
+  "music.playlist_move_down": {
+    "en": "Move down",
+    "zh": "下移"
+  },
+  "music.track_more_hint": {
+    "en": "Press and hold a song or press the menu key for more actions.",
+    "zh": "长按歌曲或按菜单键可打开更多操作。"
+  },
+  "music.track_unavailable": {
+    "en": "Music source unavailable",
+    "zh": "音乐源不可用"
+  },
+  "music.track_rematch_play": {
+    "en": "Match source and play",
+    "zh": "重新匹配并播放"
+  },
+  "music.track_source": {
+    "en": "Source",
+    "zh": "音源"
+  },
+  "music.go_back_library": {
+    "en": "Back to music home",
+    "zh": "返回音乐主页"
+  },
+  "music.back_search": {
+    "en": "Back to search results",
+    "zh": "返回搜索结果"
+  },
+  "music.play_track": {
+    "en": "Play “%{title}”",
+    "zh": "播放「%{title}」"
+  },
+  "music.open_playlist": {
+    "en": "Open playlist “%{title}”",
+    "zh": "打开歌单「%{title}」"
+  },
+  "music.time_just_now": {
+    "en": "Just now",
+    "zh": "刚刚"
+  },
+  "music.time_minutes_ago": {
+    "en": "%{count} min ago",
+    "zh": "%{count} 分钟前"
+  },
+  "music.time_hours_ago": {
+    "en": "%{count} h ago",
+    "zh": "%{count} 小时前"
+  },
+  "music.time_yesterday": {
+    "en": "Yesterday",
+    "zh": "昨天"
+  },
+  "music.time_days_ago": {
+    "en": "%{count} d ago",
+    "zh": "%{count} 天前"
+  },
+  "music.playlist_color": {
+    "en": "Cover color",
+    "zh": "封面配色"
+  },
+  "music.playlist_color_option": {
+    "en": "Cover color %{index}",
+    "zh": "封面配色 %{index}"
   }
 }

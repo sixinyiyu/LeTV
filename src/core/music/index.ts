@@ -66,6 +66,34 @@ export {
   type MusicPlayItem,
   type MusicSession,
 } from "./session";
+export {
+  MUSIC_PLAYLISTS_STORAGE_KEY,
+  MUSIC_PLAYLIST_COLORS,
+  MUSIC_RECENT_LIMIT,
+  MUSIC_RECENT_PREVIEW_LIMIT,
+  MUSIC_RECENT_STORAGE_KEY,
+  addTrackToMusicPlaylist,
+  clearMusicRecent,
+  createMusicPlaylist,
+  deleteMusicPlaylist,
+  findMusicPlaylist,
+  moveMusicPlaylistTrack,
+  musicPlaylistTitleTaken,
+  musicPlaylists,
+  musicRecent,
+  musicTrackKey,
+  recordMusicRecent,
+  removeMusicRecent,
+  removeTrackFromMusicPlaylist,
+  renameMusicPlaylist,
+  toMusicLibraryTrack,
+  updateMusicPlaylist,
+  type AddTrackResult,
+  type MusicLibraryTrack,
+  type MusicPlaylist,
+  type MusicPlaylistColor,
+  type MusicRecentEntry,
+} from "./library";
 
 /** Music plugins available for adding a source (localized to `language`). */
 export function musicPlugins(language: string): PluginInfo[] {

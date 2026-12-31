@@ -55,6 +55,8 @@ export function Pressable(props: {
   onPress: () => void;
   onFocus?: () => void;
   onBlur?: () => void;
+  /** A press held for about half a second; suppresses the normal press on release (e.g. TV remote actions). */
+  onLongPress?: () => void;
   accessibilityLabel?: string;
   testID?: string;
   hitSlop?: number;
@@ -64,15 +66,40 @@ export function Pressable(props: {
 }) {
   const desktop = FORM === "desktop";
   const tv = isTv();
+  let longPressTimer: ReturnType<typeof setTimeout> | null = null;
+  let longPressFired = false;
+  const cancelLongPress = () => {
+    if (longPressTimer !== null) {
+      clearTimeout(longPressTimer);
+      longPressTimer = null;
+    }
+  };
+  const startLongPress = () => {
+    if (!props.onLongPress) return;
+    longPressFired = false;
+    cancelLongPress();
+    longPressTimer = setTimeout(() => {
+      longPressTimer = null;
+      longPressFired = true;
+      props.onLongPress?.();
+    }, 450);
+  };
   return (
     <BaseButton
       testID={props.testID}
       accessibilityLabel={props.accessibilityLabel}
       hitSlop={desktop || tv ? undefined : props.hitSlop}
       onPress={() => {
+        cancelLongPress();
+        if (longPressFired) {
+          longPressFired = false;
+          return;
+        }
         dismissKeyboard();
         props.onPress();
       }}
+      onPressDown={startLongPress}
+      onPressUp={cancelLongPress}
       onFocusIn={props.onFocus}
       onFocusOut={props.onBlur}
       class={`rounded-(--radius) hover:opacity-90 active:opacity-80 ${focusRingClass()} ${props.class ?? ""}`}
