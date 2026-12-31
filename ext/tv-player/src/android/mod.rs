@@ -172,6 +172,9 @@ impl NativeComponent for Player {
         }
         let view = self.view.as_obj();
         match name {
+            "stop" => {
+                call_with_string(env, view, "setMedia", "");
+            }
             "seek" => {
                 let seconds = args
                     .as_f64()

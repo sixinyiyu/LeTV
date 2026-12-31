@@ -494,6 +494,7 @@ impl NativeComponent for WindowsPlayer {
 
     fn command(&mut self, name: &str, args: &JsonValue) {
         match name {
+            "stop" => self.stop_playback(),
             "seek" => {
                 if let (Some(engine), Some(seconds)) = (self.engine.as_ref(), parse_seek_arg(args))
                 {

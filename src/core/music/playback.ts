@@ -346,6 +346,8 @@ export function musicHandleMediaAction(event: MusicMediaAction): void {
 
 /** Stops playback and releases the global queue. */
 export function musicStop(): void {
+  // Ask the native engine to stop immediately, before the host unmounts the NativePlayer.
+  playerRef?.command("stop");
   clearMusicPlayback();
   musicPaused.set(false);
   musicCurrentTime.set(0);

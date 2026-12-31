@@ -108,13 +108,9 @@ function parseTrack(raw: unknown): MusicLibraryTrack | null {
 function parseRecent(raw: unknown): MusicRecentEntry[] | null {
   if (!Array.isArray(raw)) return null;
   const out: MusicRecentEntry[] = [];
-  const seen = new Set<string>();
   for (const entry of raw) {
     const track = parseTrack(entry);
     if (!track || !isRecord(entry)) continue;
-    const key = musicTrackKey(track);
-    if (seen.has(key)) continue;
-    seen.add(key);
     const playedAt =
       typeof entry.playedAt === "number" && Number.isFinite(entry.playedAt) && entry.playedAt > 0
         ? entry.playedAt
@@ -122,7 +118,19 @@ function parseRecent(raw: unknown): MusicRecentEntry[] | null {
     out.push({ ...track, playedAt });
   }
   out.sort((a, b) => b.playedAt - a.playedAt);
-  return out.slice(0, MUSIC_RECENT_LIMIT);
+  const seenKeys = new Set<string>();
+  const seenIdentities = new Set<string>();
+  const deduped: MusicRecentEntry[] = [];
+  for (const entry of out) {
+    const key = musicTrackKey(entry);
+    const identity = musicTrackIdentity(entry);
+    if (seenKeys.has(key) || seenIdentities.has(identity)) continue;
+    seenKeys.add(key);
+    seenIdentities.add(identity);
+    deduped.push(entry);
+    if (deduped.length >= MUSIC_RECENT_LIMIT) break;
+  }
+  return deduped;
 }
 
 function parseColor(raw: unknown, index: number): MusicPlaylistColor {
@@ -183,6 +191,17 @@ export function musicTrackKey(track: { sourceId: string; item: { id: string } })
   return `${track.sourceId}:${track.item.id}`;
 }
 
+function normalizeMusicIdentity(value: string | null | undefined): string {
+  return (value ?? "").trim().replace(/\s+/g, " ").toLocaleLowerCase();
+}
+
+/** Logical song identity across sources (title + artist), used to keep recent plays deduped. */
+export function musicTrackIdentity(track: { item: { title: string; artist?: string | null } }): string {
+  const title = normalizeMusicIdentity(track.item.title);
+  const artist = normalizeMusicIdentity(track.item.artist);
+  return artist ? `${title}|${artist}` : title;
+}
+
 /** Copies a playback item into the serializable library snapshot. */
 export function toMusicLibraryTrack(track: TrackSource): MusicLibraryTrack {
   return {
@@ -210,15 +229,21 @@ export function musicRecent(): MusicRecentEntry[] {
   return fresh.length === list.length ? list : fresh;
 }
 
-/** Records a played track: deduped, moved to the front, capped at MUSIC_RECENT_LIMIT. */
+/** Records a played track: deduped by source key and song identity, moved to the front, capped at MUSIC_RECENT_LIMIT. */
 export function recordMusicRecent(track: TrackSource): void {
   const snapshot = toMusicLibraryTrack(track);
   const now = Date.now();
   const entry: MusicRecentEntry = { ...snapshot, playedAt: now };
   const key = musicTrackKey(snapshot);
+  const identity = musicTrackIdentity(snapshot);
   recentStore.update((list) => [
     entry,
-    ...list.filter((item) => musicTrackKey(item) !== key && isWithinRecentRetention(item.playedAt, now)),
+    ...list.filter(
+      (item) =>
+        musicTrackKey(item) !== key &&
+        musicTrackIdentity(item) !== identity &&
+        isWithinRecentRetention(item.playedAt, now),
+    ),
   ].slice(0, MUSIC_RECENT_LIMIT));
 }
 

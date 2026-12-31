@@ -48,12 +48,23 @@ export function replaceMusicQueueItem(index: number, update: (item: MusicPlayIte
   sessionStore.set({ ...current, items });
 }
 
+function playItemKey(item: MusicPlayItem): string {
+  return `${item.sourceId}:${item.item.id}`;
+}
+
 /** Starts playing `items` at `index`. */
 export function startMusicPlayback(title: string, items: MusicPlayItem[], index = 0): void {
   if (items.length === 0) return;
   const safeIndex = Math.min(Math.max(0, index), items.length - 1);
+  const selected = items[safeIndex];
+  const current = sessionStore();
+  const currentItem = current ? current.items[current.index] ?? null : null;
+  // Re-entering the track that is already playing must resume the existing playback instead of
+  // rebuilding the queue: the active entry may carry fallback sources and/or a current position.
+  // Keeping the session also avoids recording the same play again as a new recent item.
+  if (current && currentItem && playItemKey(currentItem) === playItemKey(selected)) return;
   sessionStore.set({ title, items, index: safeIndex });
-  recordMusicRecent(items[safeIndex]);
+  recordMusicRecent(selected);
 }
 
 /** Switches to another item in the queue. */

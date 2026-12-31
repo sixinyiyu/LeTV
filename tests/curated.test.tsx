@@ -317,6 +317,17 @@ test("Le优选 falls back to a configured music source when a direct music URL f
     item?: { title?: string; artwork?: string | null };
   }[];
   expect(recent[0]?.item?.artwork).toBe("https://img.example.com/dancing.jpg");
+
+  // Re-entering the same catalog track resumes the active fallback source instead of retrying
+  // the failed direct URL or rebuilding the queue.
+  await app.press("role:button[返回]");
+  await app.waitFor("欧美经典音乐");
+  await app.press("Dancing Queen");
+  await app.waitFor("正在播放");
+  await app.wait(150);
+  expect(
+    (app.nativeProps("id:music-player-native")?.props as { media?: { url?: string } } | undefined)?.media?.url,
+  ).toBe("https://music.example.com/source.mp3");
 });
 
 test("Le优选 music fallback keeps the catalog playlist instead of adding matched sources to the queue", async () => {
