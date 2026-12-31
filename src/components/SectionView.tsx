@@ -521,11 +521,12 @@ function MusicGrid(props: {
 
 function LiveCard(props: { channel: LiveChannel; onPress?: () => void }) {
   const initials = () => Array.from(props.channel.name.trim()).slice(0, 2).join("") || "?";
+  const logo = () => props.channel.logo?.trim() || null;
   const body = (
     <View class="flex-row items-center gap-3 rounded-(--radius) bg-secondary p-3">
       <View class="size-11 overflow-hidden items-center justify-center rounded-[10px] bg-primary/15">
         <If
-          when={props.channel.logo ?? null}
+          when={logo()}
           else={<Text class="text-[11px] font-bold text-primary">{initials()}</Text>}
         >
           {(src) => (

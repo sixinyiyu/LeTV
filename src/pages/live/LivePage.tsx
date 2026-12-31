@@ -45,6 +45,8 @@ function ChannelRow(props: {
   active: boolean;
   onPress: () => void;
 }) {
+  const logo = () => props.channel.logo?.trim() || null;
+  const initials = () => Array.from(props.channel.name.trim()).slice(0, 2).join("") || "?";
   return (
     <Pressable
       onPress={props.onPress}
@@ -61,20 +63,22 @@ function ChannelRow(props: {
         </If>
         <View
           class={`size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg ${
-            props.active ? "bg-primary/15 ring-1 ring-primary/40" : "bg-secondary"
+            logo()
+              ? props.active
+                ? "bg-primary/15 ring-1 ring-primary/40"
+                : "bg-secondary"
+              : `bg-primary/15 ${props.active ? "ring-1 ring-primary/40" : ""}`
           }`}
         >
           <If
-            when={props.channel.logo ?? null}
+            when={logo()}
             else={
-              <Text
-                class={`text-[10px] font-bold ${props.active ? "text-highlight" : "text-muted-foreground"}`}
-              >
-                {props.channel.name.slice(0, 2)}
+              <Text class="text-[10px] font-bold text-primary">
+                {initials()}
               </Text>
             }
           >
-            {(logo) => <AppImage src={logo()} style={{ objectFit: "cover" }} class="size-8" />}
+            {(src) => <AppImage src={src()} style={{ objectFit: "cover" }} class="size-8" />}
           </If>
         </View>
         <View class="min-w-0 flex-1 flex-col">
@@ -200,6 +204,7 @@ export function LivePage(props: LivePageProps = {}) {
   const refresh = signal(0);
   const query = signal("");
   const paused = signal(false);
+  const fullscreen = signal(false);
   const muted = signal(false);
   const buffering = signal(false);
   const playerError = signal<string | null>(null);
@@ -464,8 +469,15 @@ export function LivePage(props: LivePageProps = {}) {
   );
 
   const playerCard = (
-    <View class={`flex-col ${GAP.compact}`}>
-      <View class="w-full overflow-hidden rounded-(--radius) bg-player" style={{ aspectRatio: 16 / 9 }}>
+    <View class={fullscreen() ? "min-h-0 flex-1 flex-col bg-player" : `flex-col ${GAP.compact}`}>
+      <View
+        class={
+          fullscreen()
+            ? "min-h-0 flex-1 overflow-hidden bg-player"
+            : "w-full overflow-hidden rounded-(--radius) bg-player"
+        }
+        style={fullscreen() ? undefined : { aspectRatio: 16 / 9 }}
+      >
         <If
           when={media()}
           else={
@@ -483,6 +495,7 @@ export function LivePage(props: LivePageProps = {}) {
             }
           >
             <NativePlayer
+              testID="live-player-native"
               media={media()}
               paused={paused()}
               muted={muted()}
@@ -514,48 +527,67 @@ export function LivePage(props: LivePageProps = {}) {
             </View>
           )}
         </If>
-      </View>
-
-      <View class="flex-row items-center gap-2">
-        <View class="min-w-0 flex-1 flex-col">
-          <Text class="text-[20px] font-bold text-foreground line-clamp-1">{current()?.name ?? t("live.title")}</Text>
-          <View class="flex-row items-center gap-2">
-            <Text class="text-[12px] text-muted-foreground line-clamp-1">
-              {[selectedSource()?.name ?? "", current()?.group ?? ""].filter(Boolean).join(" · ")}
-            </Text>
-            <If when={buffering() && media()}>
-              <Text class="text-[12px] text-highlight">{t("live.buffering")}</Text>
-            </If>
-            <If when={playerError()}>
-              {(message) => <Text class="text-[12px] text-destructive line-clamp-1">{message()}</Text>}
-            </If>
+        <If when={fullscreen()}>
+          <View class="absolute right-4 top-4 flex-row items-center gap-2">
+            <IconButton
+              icon="fullscreen-exit"
+              label={t("live.exit_fullscreen")}
+              variant="scrim"
+              onPress={() => fullscreen.set(false)}
+            />
           </View>
-        </View>
-        <IconButton icon="refresh" label={t("live.refresh")} variant="ghost" onPress={reload} />
-        <IconButton
-          icon={paused() ? "play" : "pause"}
-          label={paused() ? t("playback.resume") : t("playback.pause")}
-          variant="secondary"
-          onPress={() => paused.set(!paused())}
-        />
-        <IconButton icon="minus" label={t("live.prev_channel")} variant="secondary" onPress={() => stepChannel(-1)} />
-        <IconButton icon="plus" label={t("live.next_channel")} variant="secondary" onPress={() => stepChannel(1)} />
+        </If>
       </View>
 
-      <If when={(current()?.streams.length ?? 0) > 1}>
-        <View class="flex-row flex-wrap items-center gap-2">
-          <Text class="text-[12px] text-muted-foreground">{t("live.lines")}</Text>
-          <Each of={current()?.streams ?? []} key="index">
-            {(stream, index) => (
-              <Button
-                label={stream().name ?? `线路${index() + 1}`}
-                size="sm"
-                variant={lineIndex() === index() ? "primary" : "secondary"}
-                onPress={() => chooseLine(index())}
-              />
-            )}
-          </Each>
+      <If when={!fullscreen()}>
+        <View class="flex-row items-center gap-2">
+          <View class="min-w-0 flex-1 flex-col">
+            <Text class="text-[20px] font-bold text-foreground line-clamp-1">{current()?.name ?? t("live.title")}</Text>
+            <View class="flex-row items-center gap-2">
+              <Text class="text-[12px] text-muted-foreground line-clamp-1">
+                {[selectedSource()?.name ?? "", current()?.group ?? ""].filter(Boolean).join(" · ")}
+              </Text>
+              <If when={buffering() && media()}>
+                <Text class="text-[12px] text-highlight">{t("live.buffering")}</Text>
+              </If>
+              <If when={playerError()}>
+                {(message) => <Text class="text-[12px] text-destructive line-clamp-1">{message()}</Text>}
+              </If>
+            </View>
+          </View>
+          <IconButton icon="refresh" label={t("live.refresh")} variant="ghost" onPress={reload} />
+          <IconButton
+            icon={paused() ? "play" : "pause"}
+            label={paused() ? t("playback.resume") : t("playback.pause")}
+            variant="secondary"
+            onPress={() => paused.set(!paused())}
+          />
+          <IconButton icon="minus" label={t("live.prev_channel")} variant="secondary" onPress={() => stepChannel(-1)} />
+          <IconButton icon="plus" label={t("live.next_channel")} variant="secondary" onPress={() => stepChannel(1)} />
+          <IconButton
+            icon="fullscreen"
+            label={t("live.fullscreen")}
+            variant="secondary"
+            disabled={!media()}
+            onPress={() => fullscreen.set(true)}
+          />
         </View>
+
+        <If when={(current()?.streams.length ?? 0) > 1}>
+          <View class="flex-row flex-wrap items-center gap-2">
+            <Text class="text-[12px] text-muted-foreground">{t("live.lines")}</Text>
+            <Each of={current()?.streams ?? []} key="index">
+              {(stream, index) => (
+                <Button
+                  label={stream().name ?? `线路${index() + 1}`}
+                  size="sm"
+                  variant={lineIndex() === index() ? "primary" : "secondary"}
+                  onPress={() => chooseLine(index())}
+                />
+              )}
+            </Each>
+          </View>
+        </If>
       </If>
     </View>
   );
@@ -566,6 +598,10 @@ export function LivePage(props: LivePageProps = {}) {
     return mainRouteIsTop(routes);
   };
   const goBack = () => {
+    if (fullscreen()) {
+      fullscreen.set(false);
+      return;
+    }
     if (scoped()) nav.pop();
     else selectRootTab("home");
   };
@@ -573,24 +609,26 @@ export function LivePage(props: LivePageProps = {}) {
   return (
     <If when={visible()} else={<View class="flex-1" />}>
       <View class="min-h-0 flex-1 flex-col">
-      <View class={`flex-row items-center gap-2 ${gutterX()} pt-3`}>
-        <IconButton icon="back" label={t("common.back")} variant="ghost" onPress={goBack} />
-        <View class="min-w-0 flex-1 flex-row items-baseline gap-2">
-          <Text class="text-[27px] font-bold text-foreground">{t("live.title")}</Text>
-          <If when={sources().length > 1 || scoped() ? selectedSource()?.name ?? null : null}>
-            {(name) => <Text class="text-[13px] text-muted-foreground line-clamp-1">{name()}</Text>}
+      <If when={!fullscreen()}>
+        <View class={`flex-row items-center gap-2 ${gutterX()} pt-3`}>
+          <IconButton icon="back" label={t("common.back")} variant="ghost" onPress={goBack} />
+          <View class="min-w-0 flex-1 flex-row items-baseline gap-2">
+            <Text class="text-[27px] font-bold text-foreground">{t("live.title")}</Text>
+            <If when={sources().length > 1 || scoped() ? selectedSource()?.name ?? null : null}>
+              {(name) => <Text class="text-[13px] text-muted-foreground line-clamp-1">{name()}</Text>}
+            </If>
+          </View>
+          <IconButton icon="refresh" label={t("live.refresh")} variant="ghost" onPress={reload} />
+          <If when={!scoped()}>
+            <IconButton
+              icon="gear"
+              label={t("live.sources")}
+              variant="ghost"
+              onPress={() => openSettingsSection("live")}
+            />
           </If>
         </View>
-        <IconButton icon="refresh" label={t("live.refresh")} variant="ghost" onPress={reload} />
-        <If when={!scoped()}>
-          <IconButton
-            icon="gear"
-            label={t("live.sources")}
-            variant="ghost"
-            onPress={() => openSettingsSection("live")}
-          />
-        </If>
-      </View>
+      </If>
 
       <If
         when={sources().length > 0}
@@ -616,8 +654,8 @@ export function LivePage(props: LivePageProps = {}) {
           </View>
         }
       >
-        <View class={`min-h-0 flex-1 flex-col ${GAP.section} ${gutterX()} py-3`}>
-          <If when={sources().length > 1}>
+        <View class={fullscreen() ? "min-h-0 flex-1 flex-col bg-player" : `min-h-0 flex-1 flex-col ${GAP.section} ${gutterX()} py-3`}>
+          <If when={!fullscreen() && sources().length > 1}>
             <View class="flex-row flex-wrap items-center gap-2">
               <Each of={sources()} key={(source) => source.id}>
                 {(source) => (
@@ -652,24 +690,24 @@ export function LivePage(props: LivePageProps = {}) {
               when={!!loaded()}
               else={<LivePageSkeleton phone={phone()} />}
             >
-              <If
-                when={!phone()}
-                else={
-                  <View class="min-h-0 flex-1 flex-col gap-3">
-                    {playerCard}
-                    <Card padded class="min-h-0 flex-1 flex-col">
-                      <View class="min-h-0 flex-1 flex-col">{channelList()}</View>
-                    </Card>
-                  </View>
+              <View
+                class={
+                  fullscreen()
+                    ? "min-h-0 flex-1 flex-col bg-player"
+                    : phone()
+                      ? "min-h-0 flex-1 flex-col gap-3"
+                      : `min-h-0 flex-1 flex-row items-stretch ${GAP.section}`
                 }
               >
-                <View class={`min-h-0 flex-1 flex-row items-stretch ${GAP.section}`}>
-                  <View class="min-w-0 flex-1">{playerCard}</View>
-                  <Card padded class="flex h-full w-[320px] shrink-0 flex-col">
+                <View class={fullscreen() ? "min-h-0 flex-1" : phone() ? "w-full" : "min-w-0 flex-1"}>
+                  {playerCard}
+                </View>
+                <If when={!fullscreen()}>
+                  <Card padded class={phone() ? "min-h-0 flex-1 flex-col" : "flex h-full w-[320px] shrink-0 flex-col"}>
                     <View class="min-h-0 flex-1 flex-col">{channelList()}</View>
                   </Card>
-                </View>
-              </If>
+                </If>
+              </View>
             </If>
           </If>
         </View>

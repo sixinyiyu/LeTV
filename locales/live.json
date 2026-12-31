@@ -184,6 +184,14 @@
     "en": "Switching…",
     "zh": "正在切换…"
   },
+  "live.fullscreen": {
+    "en": "Fullscreen",
+    "zh": "全屏"
+  },
+  "live.exit_fullscreen": {
+    "en": "Exit fullscreen",
+    "zh": "退出全屏"
+  },
   "live.topic_empty": {
     "en": "No live entries",
     "zh": "没有直播入口"

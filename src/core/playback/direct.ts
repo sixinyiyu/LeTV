@@ -73,8 +73,8 @@ export function playLiveChannel(pluginId: string, channel: LiveChannel): boolean
     id: `live:${channel.name}`,
     kind: "tv",
     title: channel.name,
-    poster: channel.logo ?? null,
-    backdrop: channel.logo ?? null,
+    poster: channel.logo?.trim() || null,
+    backdrop: channel.logo?.trim() || null,
   };
   const session: PlaybackSession = {
     title: channel.name,

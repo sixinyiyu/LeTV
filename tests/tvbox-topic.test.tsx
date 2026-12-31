@@ -27,12 +27,12 @@ test("TVBox import keeps lives in the topic and loads the playlist lazily", asyn
       calls.push("live");
       return {
         headers: { "content-type": "text/plain; charset=utf-8" },
-        body: '#EXTM3U\n#EXTINF:-1 group-title="央视",CCTV-1\nhttp://stream.example.com/cctv1.m3u8\n',
+        body: '#EXTM3U\n#EXTINF:-1 tvg-logo="" group-title="央视",CCTV-1\nhttp://stream.example.com/cctv1.m3u8\n',
       };
     },
   };
 
-  const app = await open("../App.tsx", { locale: "zh-CN", network, width: 1200, height: 900 });
+  const app = await open("../App.tsx", { locale: "zh-CN", network, width: 1200, height: 1800 });
   await app.waitFor("首页");
   await app.press("role:tab[设置]");
   await app.waitFor("设置");
@@ -55,6 +55,24 @@ test("TVBox import keeps lives in the topic and loads the playlist lazily", asyn
   await app.press("演示直播");
   await app.waitFor("CCTV-1");
   expect(calls.filter((item) => item === "live").length).toBe(1);
+  // A channel without a logo falls back to the first two characters of its name.
+  expect(app.texts().includes("CC")).toBe(true);
+
+  await app.waitUntil(() => {
+    const native = app.nativeProps("id:live-player-native");
+    const media = (native?.props as { media?: { url?: string } } | undefined)?.media;
+    return media?.url === "http://stream.example.com/cctv1.m3u8";
+  });
+  const liveUrl = () =>
+    (app.nativeProps("id:live-player-native")?.props as { media?: { url?: string } } | undefined)?.media?.url;
+  const beforeFullscreen = liveUrl();
+  await app.press("role:button[全屏]");
+  await app.waitFor("退出全屏");
+  expect(app.shows("全屏")).toBe(false);
+  expect(liveUrl()).toBe(beforeFullscreen);
+  await app.press("role:button[退出全屏]");
+  await app.waitFor("全屏");
+  expect(app.shows("CCTV-1")).toBe(true);
 });
 
 test("TVBox topic without lives hides the live channel", async () => {
