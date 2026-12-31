@@ -6,7 +6,7 @@ import { ChannelsLoader } from "./src/components/ChannelsLoader";
 import { DesktopTitleBar } from "./src/components";
 import { MusicMiniPlayer } from "./src/components/MusicMiniPlayer";
 import { MusicPlaybackHost } from "./src/components/MusicPlaybackHost";
-import { DESKTOP_TITLE_BAR_HEIGHT, formFactor, FORM, LaunchCover } from "./src/components/ui";
+import { DESKTOP_TITLE_BAR_HEIGHT, formFactor, FORM, hideLaunchCover, LaunchCover } from "./src/components/ui";
 import { languageLocale, languagePref } from "./src/core/prefs";
 import { installedPluginsLoaded, refreshSubscribedPlugins } from "./src/core/plugins";
 import { historyLoaded, pruneExpiredHistory } from "./src/core/playback/history";
@@ -46,6 +46,13 @@ function RootLayout() {
 }
 
 function App() {
+  // The launch cover is drawn above the first screen on mobile/TV; leave it once that first frame is on
+  // screen, otherwise it stays over the app forever (desktop skips the cover at launch).
+  effect(() => {
+    const frame = requestAnimationFrame(() => hideLaunchCover());
+    return () => cancelAnimationFrame(frame);
+  });
+
   // Apply the device-local language preference ("" follows the system) to nsh's i18n.
   effect(() => {
     setLocale(languageLocale(languagePref()));

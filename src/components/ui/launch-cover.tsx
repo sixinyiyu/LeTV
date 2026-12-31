@@ -33,7 +33,7 @@ export function LaunchCover() {
   });
   return (
     <If when={phase() !== "gone"}>
-      <View class="absolute inset-0 items-center justify-center bg-background" style={layerStyle} accessibilityElementsHidden>
+      <View testID="launch-cover" class="absolute inset-0 items-center justify-center bg-background" style={layerStyle} accessibilityElementsHidden>
         <Image src={logo} fadeDuration={0} class="h-24 w-24" style={mark.style} />
       </View>
     </If>

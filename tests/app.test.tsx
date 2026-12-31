@@ -9,6 +9,13 @@ test("skeleton app renders the home shell", async () => {
   expect(app.shows("能力插件")).toBe(false);
 });
 
+test("the mobile launch cover fades out once the first screen is drawn", async () => {
+  const app = await open("../App.tsx", { locale: "zh-CN" });
+  await app.waitFor("首页");
+  await app.waitUntil(() => !app.shows("id:launch-cover"));
+  expect(app.shows("id:launch-cover")).toBe(false);
+});
+
 test("music tab shows the add-music-source empty state", async () => {
   const app = await open("../App.tsx", { locale: "zh-CN" });
   await app.waitFor("首页");
