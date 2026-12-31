@@ -7,5 +7,17 @@
   "home.recommended": {
     "en": "You may also like",
     "zh": "猜你喜欢"
+  },
+  "home.collection.movie": {
+    "en": "Film collection",
+    "zh": "影视合集"
+  },
+  "home.collection.music": {
+    "en": "Music playlist",
+    "zh": "音乐歌单"
+  },
+  "home.collection.play_all": {
+    "en": "Play all",
+    "zh": "播放全部"
   }
 }

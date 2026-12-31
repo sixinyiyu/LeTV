@@ -32,6 +32,7 @@ function parseSection(raw: unknown): Section | null {
     text: typeof raw.text === "string" ? raw.text : null,
     media: list(raw.media) as Section["media"],
     music: list(raw.music) as Section["music"],
+    collections: list(raw.collections) as Section["collections"],
     live: list(raw.live) as Section["live"],
     tiles: list(raw.tiles) as Section["tiles"],
     people: list(raw.people) as Section["people"],

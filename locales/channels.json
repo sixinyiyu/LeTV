@@ -113,12 +113,20 @@
     "zh": "四列海报"
   },
   "channels.layout.list": {
-    "en": "Poster list",
-    "zh": "列表海报"
+    "en": "Media list",
+    "zh": "影片列表"
   },
   "channels.layout.music": {
     "en": "Music tracks",
     "zh": "音乐卡片"
+  },
+  "channels.layout.musiclist": {
+    "en": "Track list",
+    "zh": "歌曲列表"
+  },
+  "channels.layout.collections": {
+    "en": "Collection cards",
+    "zh": "合集卡片"
   },
   "channels.layout.live": {
     "en": "Live channels",

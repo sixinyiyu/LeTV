@@ -15,6 +15,7 @@ const EMPTY: Section = {
   text: null,
   media: [],
   music: [],
+  collections: [],
   live: [],
   tiles: [],
   people: [],

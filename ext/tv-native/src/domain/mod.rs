@@ -26,8 +26,8 @@ pub(crate) use plugin::is_windows_reserved_name;
 pub use plugin::{Capability, ManifestError, PluginManifest};
 pub use resolve::Resolved;
 pub use section::{
-    BuiltinSection, Fact, Page, Section, SectionLayout, Tile, default_detail_sections,
-    normalize_sections,
+    BuiltinSection, CollectionCard, Fact, Page, Section, SectionLayout, Tile,
+    default_detail_sections, normalize_sections,
 };
 pub(crate) use source::RawBrowse;
 pub use source::{

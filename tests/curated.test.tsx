@@ -549,3 +549,113 @@ test("TV video player long-presses next episode to seek forward", async () => {
   await app.waitFor("01:10");
   expect(app.shows("01:10")).toBe(true);
 });
+
+test("Le优选 renders movie and music collection cards and opens their collection pages", async () => {
+  const document = {
+    schema: "letv.curated/v1",
+    name: "Le优选演示",
+    channels: [
+      {
+        id: "home",
+        title: "首页",
+        subjects: [
+          {
+            id: "nostalgic-collections",
+            title: "怀旧经典-合集",
+            type: "collections",
+            widgets: [
+              {
+                id: "collections-widget",
+                widgetType: "collections",
+                collections: [
+                  { id: "dajuezhan", title: "大决战系列", kind: "movie", itemIds: ["movie-one", "movie-two"] },
+                  { id: "fir", title: "F.I.R（飞儿乐团）", kind: "music", itemIds: ["music-one", "music-two"] },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    items: [
+      {
+        id: "movie-one",
+        kind: "movie",
+        title: "大决战之辽沈战役",
+        year: 1991,
+        rating: 9.3,
+        poster: "https://img.example.com/one.jpg",
+        genres: ["剧情", "历史", "战争"],
+        runtime: "222分钟",
+        overview: "辽沈战役简介",
+      },
+      {
+        id: "movie-two",
+        kind: "movie",
+        title: "大决战之淮海战役",
+        year: 1991,
+        rating: 9.1,
+        poster: "https://img.example.com/two.jpg",
+        genres: ["剧情", "历史", "战争"],
+        runtime: "219分钟",
+        overview: "淮海战役简介",
+      },
+      {
+        id: "music-one",
+        kind: "music",
+        title: "我们的爱",
+        artist: "F.I.R.",
+        album: "飞儿乐团",
+        duration: "04:47",
+        artwork: "https://img.example.com/fir.jpg",
+        url: "https://music.example.com/our-love.mp3",
+      },
+      {
+        id: "music-two",
+        kind: "music",
+        title: "Lydia",
+        artist: "F.I.R.",
+        album: "飞儿乐团",
+        duration: "03:59",
+        artwork: "https://img.example.com/fir.jpg",
+        url: "https://music.example.com/lydia.mp3",
+      },
+    ],
+  };
+  const url = `${CURATED_URL}?collections=1`;
+  const app = await open("../App.tsx", {
+    locale: "zh-CN",
+    storage: {
+      "letv.plugin-home-catalog.v1": '"curated"',
+      "letv.plugin-configs.v1": JSON.stringify({ curated: { url } }),
+    },
+    network: { [`GET ${url}`]: { body: document } },
+    width: 1200,
+    height: 1600,
+  });
+  await app.waitFor("怀旧经典-合集");
+  expect(app.shows("大决战系列")).toBe(true);
+  expect(app.shows("影视合集")).toBe(true);
+  expect(app.shows("2 部影片 · 历史 / 战争")).toBe(true);
+  expect(app.shows("F.I.R（飞儿乐团）")).toBe(true);
+  expect(app.shows("音乐歌单")).toBe(true);
+  expect(app.shows("2 首歌曲 · 我们的爱 / Lydia")).toBe(true);
+
+  await app.press("大决战系列");
+  await app.waitFor("影片列表");
+  expect(app.shows("大决战之辽沈战役")).toBe(true);
+  expect(app.shows("9.3")).toBe(true);
+  expect(app.shows("1991 · 222分钟 · 历史 / 战争")).toBe(true);
+  expect(app.shows("辽沈战役简介")).toBe(true);
+
+  await app.press("role:button[返回]");
+  await app.waitFor("怀旧经典-合集");
+  await app.press("F.I.R（飞儿乐团）");
+  await app.waitFor("歌曲列表");
+  expect(app.shows("我们的爱")).toBe(true);
+  expect(app.shows("Lydia")).toBe(true);
+  expect(app.shows("播放全部")).toBe(true);
+
+  await app.press("Lydia");
+  await app.waitFor("2 / 2");
+});

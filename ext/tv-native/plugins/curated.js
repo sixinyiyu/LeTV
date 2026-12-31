@@ -28,7 +28,8 @@
 //   channel (same fallback as before)
 // - subjects → Catalog.page sections; each widget becomes one section so mixed movie / TV / live
 //   compositions keep their own arrangement and widget title; `widgetType: "video"` mixes movie and
-//   TV items in one media section
+//   TV items in one media section; `widgetType: "collections"` draws movie/music collection cards
+//   that open their own `collection:<channel>:<subject>:<collection>` catalog page
 // - items → Media (movie/tv), MusicItem (music) or LiveChannel (live); direct play lines travel in
 //   `Media.play` and direct music URLs in `MusicItem.extra.url`
 // - metadata enrichment is done by the backend that produces the JSON; fields missing here stay empty
@@ -352,6 +353,20 @@ function liveChannelOf(raw) {
   return channel;
 }
 
+/** All item ids referenced by a widget, including items grouped inside `collections` cards. */
+function widgetItemIds(widget) {
+  const ids = [];
+  const add = (value) => {
+    const id = text(value);
+    if (id && !ids.includes(id)) ids.push(id);
+  };
+  for (const value of arr(widget.raw.itemIds)) add(value);
+  for (const rawCollection of arr(widget.raw.collections)) {
+    for (const value of arr(obj(rawCollection).itemIds)) add(value);
+  }
+  return ids;
+}
+
 function normalizeItem(raw) {
   const value = obj(raw);
   const id = text(value.id);
@@ -403,11 +418,11 @@ function normalizeCatalog(raw) {
         const widgetRaw = obj(rawWidget);
         const widgetId = text(widgetRaw.id);
         const widgetType = text(widgetRaw.widgetType).toLowerCase();
-        if (!widgetId || !["movie", "tv", "video", "live", "music", "text", "tiles"].includes(widgetType)) continue;
+        if (!widgetId || !["movie", "tv", "video", "live", "music", "text", "tiles", "collections"].includes(widgetType)) continue;
         widgets.push({ id: widgetId, raw: widgetRaw, widgetType });
       }
       if (widgets.some((widget) => widget.widgetType === "text" || widget.widgetType === "tiles") ||
-          widgets.some((widget) => arr(widget.raw.itemIds).length > 0)) {
+          widgets.some((widget) => widgetItemIds(widget).length > 0)) {
         subjects.push({ id: subjectId, raw: subjectRaw, title: subjectTitle, widgets });
       }
     }
@@ -465,12 +480,135 @@ async function load() {
 function subjectIdsOf(subject) {
   const ids = [];
   for (const widget of subject.widgets) {
-    for (const value of arr(widget.raw.itemIds)) {
-      const id = text(value);
-      if (id && !ids.includes(id)) ids.push(id);
+    for (const id of widgetItemIds(widget)) {
+      if (!ids.includes(id)) ids.push(id);
     }
   }
   return ids;
+}
+
+function collectionKindOf(raw) {
+  const kind = text(raw.kind || raw.type).toLowerCase();
+  return kind === "music" ? "music" : "movie";
+}
+
+function collectionItemsOf(catalog, raw, kind) {
+  return arr(raw.itemIds)
+    .map(text)
+    .filter(Boolean)
+    .map((id) => catalog.items.get(id))
+    .filter((item) => {
+      if (!item) return false;
+      return kind === "music" ? item.kind === "music" : item.kind === "movie" || item.kind === "tv";
+    });
+}
+
+function collectionSubtitle(kind, matched) {
+  if (kind === "music") {
+    const titles = matched.slice(0, 4).map((item) => item.title).filter(Boolean);
+    return `${matched.length} 首歌曲${titles.length ? ` · ${titles.join(" / ")}` : ""}`;
+  }
+  const genres = [];
+  for (const item of matched) {
+    for (const genre of arr(item.raw.genres).map(text)) {
+      if (genre && !genres.includes(genre)) genres.push(genre);
+    }
+  }
+  const preferred = genres.filter((genre) => genre !== "剧情");
+  const chosen = (preferred.length > 0 ? preferred : genres).slice(0, 2);
+  return `${matched.length} 部影片${chosen.length ? ` · ${chosen.join(" / ")}` : ""}`;
+}
+
+function collectionImagesOf(raw, kind, matched) {
+  const explicit = arr(raw.images).map(text).filter(isHttpUrl);
+  if (explicit.length > 0) return explicit.slice(0, 3);
+  const image = text(raw.image || raw.cover || raw.poster);
+  if (isHttpUrl(image)) return [image];
+  if (kind === "music") {
+    return matched.map((item) => text(item.music?.artwork)).filter(isHttpUrl).slice(0, 1);
+  }
+  return matched
+    .map((item) => text(item.media?.poster || item.media?.backdrop))
+    .filter(isHttpUrl)
+    .slice(0, 3);
+}
+
+function collectionCardOf(catalog, channel, subject, raw) {
+  const value = obj(raw);
+  const id = text(value.id);
+  const title = text(value.title);
+  if (!id || !title) return null;
+  const kind = collectionKindOf(value);
+  const matched = collectionItemsOf(catalog, value, kind);
+  if (matched.length === 0) return null;
+  const images = collectionImagesOf(value, kind, matched);
+  const explicit = text(value.image || value.cover || value.poster);
+  /** @type {any} */
+  const card = { id, title, kind, page: `collection:${channel.id}:${subject.id}:${id}` };
+  const image = isHttpUrl(explicit) ? explicit : images[0] || "";
+  if (image) card.image = image;
+  if (images.length > 0) card.images = images;
+  card.subtitle = text(value.subtitle) || collectionSubtitle(kind, matched);
+  return card;
+}
+
+function findCollection(channel, subjectId, collectionId) {
+  const subject = channel.subjects.find((value) => value.id === subjectId);
+  if (!subject) return null;
+  for (const widget of subject.widgets) {
+    if (widget.widgetType !== "collections") continue;
+    for (const rawCollection of arr(widget.raw.collections)) {
+      const raw = obj(rawCollection);
+      if (text(raw.id) === collectionId) return { subject, raw };
+    }
+  }
+  return null;
+}
+
+function collectionMediaOf(item) {
+  const media = { ...item.media };
+  const runtime = text(item.raw.runtime);
+  const allGenres = arr(item.raw.genres).map(text).filter(Boolean);
+  const preferred = allGenres.filter((genre) => genre !== "剧情");
+  const genres = (preferred.length > 0 ? preferred : allGenres).slice(0, 2).join(" / ");
+  const extra = [runtime, genres].filter(Boolean).join(" · ");
+  if (extra && !media.subtitle) media.subtitle = extra;
+  return media;
+}
+
+function collectionPage(catalog, channel, subject, rawCollection) {
+  const raw = obj(rawCollection);
+  const kind = collectionKindOf(raw);
+  const matched = collectionItemsOf(catalog, raw, kind);
+  if (matched.length === 0) return null;
+  const collectionId = text(raw.id);
+  const title = text(raw.title) || subject.title;
+  const sectionTitle = text(raw.sectionTitle) || (kind === "music" ? "歌曲列表" : "影片列表");
+  /** @type {any} */
+  const page = {
+    id: `collection:${channel.id}:${subject.id}:${collectionId}`,
+    template: "topic",
+    title,
+    subtitle: text(raw.subtitle) || collectionSubtitle(kind, matched),
+    description: text(raw.description) || (kind === "music" ? "点击任意歌曲即可播放" : "点击影片查看详情并播放"),
+    sections: [],
+  };
+  if (kind === "music") {
+    page.sections = [{
+      id: `${subject.id}:${collectionId}:tracks`,
+      title: sectionTitle,
+      layout: "musiclist",
+      items: matched.map((item) => item.music).filter(Boolean),
+    }];
+  } else {
+    page.sections = [{
+      id: `${subject.id}:${collectionId}:movies`,
+      title: sectionTitle,
+      layout: "list",
+      items: matched.map(collectionMediaOf).filter(Boolean),
+    }];
+  }
+  return page;
 }
 
 function sectionId(subject, widget, index) {
@@ -478,7 +616,7 @@ function sectionId(subject, widget, index) {
 }
 
 /** Maps one widget onto catalog section fields; returns null when it has nothing to show. */
-function buildWidgetSection(catalog, subject, widget, index) {
+function buildWidgetSection(catalog, channel, subject, widget, index) {
   const widgetTitle = subject.widgets.length > 1 ? text(widget.raw.title) || subject.title : subject.title;
   const spec = subjectLayout(subject.raw);
   const layout =
@@ -512,6 +650,19 @@ function buildWidgetSection(catalog, subject, widget, index) {
     return section;
   }
 
+  if (widget.widgetType === "collections") {
+    /** @type {any[]} */
+    const collections = [];
+    for (const rawCollection of arr(widget.raw.collections)) {
+      const card = collectionCardOf(catalog, channel, subject, rawCollection);
+      if (card) collections.push(card);
+    }
+    if (collections.length === 0) return null;
+    section.layout = "collections";
+    section.items = collections;
+    return section;
+  }
+
   if (widget.widgetType === "tiles") {
     /** @type {any[]} */
     const tiles = [];
@@ -535,7 +686,7 @@ function buildWidgetSection(catalog, subject, widget, index) {
     return section;
   }
 
-  const ids = arr(widget.raw.itemIds).map(text).filter(Boolean);
+  const ids = widgetItemIds(widget);
   const matched = ids.map((id) => catalog.items.get(id)).filter((item) => {
     if (!item) return false;
     return widget.widgetType === "video"
@@ -566,7 +717,7 @@ function sectionsForChannel(catalog, channel) {
   const sections = [];
   for (const subject of channel.subjects) {
     for (const [index, widget] of subject.widgets.entries()) {
-      const section = buildWidgetSection(catalog, subject, widget, index);
+      const section = buildWidgetSection(catalog, channel, subject, widget, index);
       if (section && !sections.some((existing) => existing.id === section.id)) sections.push(section);
     }
   }
@@ -632,7 +783,7 @@ function visibleChannels(catalog, now) {
 function channelContainsItem(channel, itemId) {
   for (const subject of channel.subjects) {
     for (const widget of subject.widgets) {
-      if (arr(widget.raw.itemIds).some((value) => text(value) === itemId)) return true;
+      if (widgetItemIds(widget).includes(itemId)) return true;
     }
   }
   return false;
@@ -674,9 +825,18 @@ export const catalog = {
 
   async page(id) {
     const value = await load();
-    const channelId = text(id).replace(/^channel:/, "");
+    const pageId = text(id);
+    const now = new Date();
+    const collectionMatch = /^collection:([^:]+):([^:]+):(.+)$/.exec(pageId);
+    if (collectionMatch) {
+      const channel = value.channelById.get(collectionMatch[1]);
+      if (!channel || !channelVisible(value, channel, now)) return null;
+      const found = findCollection(channel, collectionMatch[2], collectionMatch[3]);
+      return found ? collectionPage(value, channel, found.subject, found.raw) : null;
+    }
+    const channelId = pageId.replace(/^channel:/, "");
     const channel = value.channelById.get(channelId);
-    return channel && channelVisible(value, channel, new Date()) ? channelPage(value, channel) : null;
+    return channel && channelVisible(value, channel, now) ? channelPage(value, channel) : null;
   },
 
   async list(id, page) {

@@ -1,7 +1,7 @@
 // Renders one normalized catalog `Section` with the layout its plugin chose. Sizes follow the active form
 // factor (TV 10-foot, desktop, tablet, phone); cards are Pressable so the TV remote can focus them.
 import { Scroll, signal, Text, View } from "nsh";
-import type { Fact, LiveChannel, Media, MusicItem, Person, Section, Tile } from "tv-native";
+import type { CollectionCard, Fact, LiveChannel, Media, MusicItem, Person, Section, Tile } from "tv-native";
 import { t } from "../core/i18n";
 import { sectionShowsSeeAll } from "../core/plugins/section-content";
 import { AppImage } from "./AppImage";
@@ -384,9 +384,9 @@ function chunkRows<T>(items: T[], cols: number): T[][] {
 }
 
 /**
- * Poster grid used by the `row1`..`row4` and `list` layouts. `list` / `row1` stay one fixed column;
- * the other grids measure their container: phones/tablets shrink to fit, while desktop/TV rows
- * keep cards near the poster base size, start from the left and wrap after the computed columns.
+ * Poster grid used by the `row1`..`row4` layouts. `row1` stays one fixed column; the other grids
+ * measure their container: phones/tablets shrink to fit, while desktop/TV rows keep cards near the
+ * poster base size, start from the left and wrap after the computed columns.
  */
 function MediaGrid(props: { media: Media[]; cols: number; layout: Section["layout"]; ranked?: boolean; onPress?: (media: Media) => void }) {
   const width = signal(0);
@@ -417,6 +417,85 @@ function MediaGrid(props: { media: Media[]; cols: number; layout: Section["layou
             </Each>
           </View>
         )}
+      </Each>
+    </View>
+  );
+}
+
+function mediaListPosterWidth(): number {
+  switch (formFactor()) {
+    case "tv":
+      return 108;
+    case "desktop":
+      return 92;
+    case "tablet":
+      return 100;
+    default:
+      return 84;
+  }
+}
+
+/** Rich vertical list for the `list` layout: poster, title, rating, meta, overview and a play cue. */
+function MediaList(props: { media: Media[]; onPress?: (media: Media) => void }) {
+  const posterWidth = () => mediaListPosterWidth();
+  const posterHeight = () => Math.round(posterWidth() * 1.5);
+  const metaOf = (media: Media) =>
+    [media.year, media.subtitle].map((value) => value?.trim()).filter(Boolean).join(" · ");
+  const ratingOf = (media: Media) =>
+    typeof media.rating === "number" && Number.isFinite(media.rating) ? media.rating.toFixed(1) : "";
+  return (
+    <View class="flex-col gap-2">
+      <Each of={props.media} key={(item) => item.id}>
+        {(item, index) => {
+          const body = (
+            <View class="flex-row items-start gap-3 rounded-(--radius) bg-secondary/35 p-3">
+              <Text class="w-6 shrink-0 pt-1 text-center text-[13px] font-bold text-muted-foreground">
+                {String(index() + 1).padStart(2, "0")}
+              </Text>
+              <View
+                class="relative shrink-0 overflow-hidden items-center justify-center rounded-md bg-secondary"
+                style={{ width: posterWidth(), height: posterHeight() }}
+              >
+                <If when={item().poster ?? item().backdrop ?? null} else={<Icon name="film" size="lg" tone="muted" />}>
+                  {(src) => (
+                    <AppImage
+                      src={src()}
+                      style={{ objectFit: "cover" }}
+                      class="w-full h-full"
+                      accessibilityLabel={item().title}
+                    />
+                  )}
+                </If>
+              </View>
+              <View class="min-w-0 flex-1 flex-col gap-1">
+                <View class="flex-row items-center gap-2">
+                  <Text class="min-w-0 flex-1 text-[16px] font-bold text-foreground line-clamp-1">{item().title}</Text>
+                  <If when={ratingOf(item())}>
+                    {(rating) => <Text class="shrink-0 text-[13px] font-bold text-primary">{rating()}</Text>}
+                  </If>
+                </View>
+                <If when={metaOf(item())}>
+                  {(meta) => <Text class="text-[12px] text-muted-foreground line-clamp-1">{meta()}</Text>}
+                </If>
+                <If when={item().overview ?? null}>
+                  {(overview) => (
+                    <Text class="text-[12px] text-muted-foreground line-clamp-2">{overview()}</Text>
+                  )}
+                </If>
+              </View>
+              <View class="size-9 shrink-0 items-center justify-center rounded-full bg-primary">
+                <Icon name="play" size="sm" tone="on-primary" />
+              </View>
+            </View>
+          );
+          return props.onPress ? (
+            <Pressable onPress={() => props.onPress?.(item())} accessibilityLabel={item().title} class="rounded-(--radius)">
+              {body}
+            </Pressable>
+          ) : (
+            body
+          );
+        }}
       </Each>
     </View>
   );
@@ -520,6 +599,210 @@ function MusicGrid(props: {
   );
 }
 
+function collectionCardWidth(): number {
+  switch (formFactor()) {
+    case "tv":
+      return 420;
+    case "desktop":
+      return 380;
+    case "tablet":
+      return 320;
+    default:
+      return 260;
+  }
+}
+
+function CollectionTile(props: { collection: CollectionCard; onPress?: () => void }) {
+  const isMusic = () => props.collection.kind === "music";
+  const images = () => {
+    const list = props.collection.images ?? [];
+    if (list.length > 0) return list;
+    return props.collection.image ? [props.collection.image] : [];
+  };
+  const cover = () => props.collection.image || images()[0] || null;
+  const badge = () => (isMusic() ? t("home.collection.music") : t("home.collection.movie"));
+  const width = () => collectionCardWidth();
+  const height = () => Math.round(width() * 0.56);
+  const body = (
+    <View class="relative overflow-hidden rounded-(--radius) bg-secondary" style={{ width: width(), height: height() }}>
+      <If
+        when={isMusic()}
+        else={
+          <View class="absolute inset-0 flex-row">
+            <If
+              when={images().length > 0}
+              else={
+                <View class="flex-1 items-center justify-center">
+                  <Icon name="film" size="xl" tone="muted" />
+                </View>
+              }
+            >
+              {() => (
+                <Each of={images().slice(0, 3)} key="index">
+                  {(src) => (
+                    <View class="flex-1 h-full overflow-hidden">
+                      <AppImage src={src()} style={{ objectFit: "cover" }} class="w-full h-full" />
+                    </View>
+                  )}
+                </Each>
+              )}
+            </If>
+          </View>
+        }
+      >
+        {() => (
+          <>
+            <If
+              when={cover()}
+              else={
+                <View class="absolute inset-0 items-center justify-center">
+                  <Icon name="music" size="xl" tone="muted" />
+                </View>
+              }
+            >
+              {(src) => (
+                <AppImage
+                  src={src()}
+                  style={{ objectFit: "cover" }}
+                  class="absolute inset-0 w-full h-full"
+                  accessibilityLabel={props.collection.title}
+                />
+              )}
+            </If>
+          </>
+        )}
+      </If>
+      <View
+        class="absolute inset-0"
+        style={{
+          backgroundImage: isMusic()
+            ? "linear-gradient(180deg, rgba(5,8,11,0.18) 0%, rgba(5,8,11,0.88) 100%)"
+            : "linear-gradient(180deg, rgba(5,8,11,0.04) 0%, rgba(5,8,11,0.88) 100%)"
+        }}
+      />
+      <View class="absolute top-2 left-2 flex-row items-center gap-1 rounded-full bg-primary px-2 py-0.5">
+        <Icon name={isMusic() ? "music" : "film"} size="sm" tone="on-primary" />
+        <Text class="text-[11px] font-bold text-primary-foreground">{badge()}</Text>
+      </View>
+      <View class="absolute inset-x-0 bottom-0 flex-row items-end justify-between gap-2 p-3">
+        <View class="min-w-0 flex-1 flex-col">
+          <Text class="text-[17px] font-bold text-foreground line-clamp-1">{props.collection.title}</Text>
+          <If when={props.collection.subtitle ?? null}>
+            {(subtitle) => <Text class="text-[12px] text-muted-foreground line-clamp-1">{subtitle()}</Text>}
+          </If>
+        </View>
+        <View class="size-8 shrink-0 items-center justify-center rounded-full bg-primary">
+          <Icon name={isMusic() ? "play" : "forward"} size="sm" tone="on-primary" />
+        </View>
+      </View>
+    </View>
+  );
+  return props.onPress ? (
+    <Pressable onPress={props.onPress} accessibilityLabel={props.collection.title} class="rounded-(--radius)">
+      {body}
+    </Pressable>
+  ) : (
+    body
+  );
+}
+
+function CollectionsRow(props: {
+  collections: CollectionCard[];
+  onOpenPage?: (pageId: string, title: string) => void;
+}) {
+  return (
+    <Scroll horizontal class="w-full" scrollbar={false}>
+      <View class={`flex-row ${GAP.element} py-1`}>
+        <Each of={props.collections} key={(item) => item.id}>
+          {(item) => (
+            <CollectionTile
+              collection={item()}
+              onPress={
+                item().page && props.onOpenPage
+                  ? () => props.onOpenPage?.(item().page ?? "", item().title)
+                  : undefined
+              }
+            />
+          )}
+        </Each>
+      </View>
+    </Scroll>
+  );
+}
+
+function MusicTrackList(props: {
+  items: MusicItem[];
+  onPlay?: (item: MusicItem, queue: MusicItem[], index: number) => void;
+}) {
+  const playAt = (index: number) => props.onPlay?.(props.items[index], props.items, index);
+  return (
+    <View class="flex-col gap-2">
+      <If when={!!props.onPlay && props.items.length > 0}>
+        <View class="flex-row items-center">
+          <Pressable
+            onPress={() => playAt(0)}
+            accessibilityLabel={t("home.collection.play_all")}
+            class="rounded-full bg-primary px-4 py-2"
+          >
+            <View class="flex-row items-center gap-1.5">
+              <Icon name="play" size="sm" tone="on-primary" />
+              <Text class="text-[13px] font-bold text-primary-foreground">{t("home.collection.play_all")}</Text>
+            </View>
+          </Pressable>
+        </View>
+      </If>
+      <Each of={props.items} key={(item) => item.id}>
+        {(item, index) => {
+          const body = (
+            <View class="flex-row items-center gap-3 rounded-(--radius) bg-secondary/35 px-3 py-2">
+              <Text class="w-6 shrink-0 text-center text-[12px] text-muted-foreground">
+                {String(index() + 1).padStart(2, "0")}
+              </Text>
+              <View class="size-11 shrink-0 overflow-hidden items-center justify-center rounded-md bg-secondary">
+                <If when={item().artwork ?? null} else={<Icon name="music" size="sm" tone="muted" />}>
+                  {(src) => (
+                    <AppImage
+                      src={src()}
+                      style={{ objectFit: "cover" }}
+                      class="w-full h-full"
+                      accessibilityLabel={item().title}
+                    />
+                  )}
+                </If>
+              </View>
+              <View class="min-w-0 flex-1 flex-col">
+                <Text class="text-[15px] font-semibold text-foreground line-clamp-1">{item().title}</Text>
+                <If when={musicMeta(item())}>
+                  {(meta) => <Text class="text-[12px] text-muted-foreground line-clamp-1">{meta()}</Text>}
+                </If>
+              </View>
+              <If when={item().duration ?? null}>
+                {(seconds) => (
+                  <Text class="shrink-0 text-[12px] text-muted-foreground">{formatMusicDuration(seconds())}</Text>
+                )}
+              </If>
+              <View class="size-8 shrink-0 items-center justify-center rounded-full bg-primary">
+                <Icon name="play" size="sm" tone="on-primary" />
+              </View>
+            </View>
+          );
+          return props.onPlay ? (
+            <Pressable
+              onPress={() => playAt(index())}
+              accessibilityLabel={item().title}
+              class="rounded-(--radius)"
+            >
+              {body}
+            </Pressable>
+          ) : (
+            body
+          );
+        }}
+      </Each>
+    </View>
+  );
+}
+
 function LiveCard(props: { channel: LiveChannel; onPress?: () => void }) {
   const body = (
     <View class="flex-row items-center gap-3 rounded-(--radius) bg-secondary p-3">
@@ -614,8 +897,7 @@ export function SectionView(props: SectionViewProps) {
     props.section.layout === "row1" ||
     props.section.layout === "row2" ||
     props.section.layout === "row3" ||
-    props.section.layout === "row4" ||
-    props.section.layout === "list";
+    props.section.layout === "row4";
   const showsSeeAll = () => !!props.onOpenList && sectionShowsSeeAll(props.section);
 
   return (
@@ -672,12 +954,24 @@ export function SectionView(props: SectionViewProps) {
         />
       </If>
 
+      <If when={props.section.layout === "list"}>
+        <MediaList media={props.section.media} onPress={rowPress()} />
+      </If>
+
+      <If when={props.section.layout === "collections"}>
+        <CollectionsRow collections={props.section.collections} onOpenPage={props.onOpenPage} />
+      </If>
+
       <If when={props.section.layout === "music"}>
         <MusicGrid
           items={props.section.music}
           cols={props.section.columns ?? 4}
           onPlay={props.onPlayMusic}
         />
+      </If>
+
+      <If when={props.section.layout === "musiclist"}>
+        <MusicTrackList items={props.section.music} onPlay={props.onPlayMusic} />
       </If>
 
       <If when={props.section.layout === "live"}>

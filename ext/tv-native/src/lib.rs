@@ -50,13 +50,13 @@ pub use application::{
     web_meta::PageMeta,
 };
 pub use domain::{
-    Appearance, BrowsePage, BuiltinSection, Capability, CatalogPage, Channel, ConfigField,
-    ConfigLevel, ConfigOption, Episode, Fact, FieldKind, GlassEffect, GlassSpec, LiveChannel,
-    LivePlaylist, LiveStream, LoginKind, LoginPoll, LoginSpec, LoginStatus, Media, MediaDetail,
-    MediaKind, MediaPage, MusicItem, MusicLyric, MusicPage, MusicTopListGroup, PageAction,
-    PageBenefit, PageChip, PageSort, Person, PlayLine, PluginManifest, QrLogin, QrMatrix, Resolved,
-    Season, Section, SectionLayout, ShapeSpec, SourceDetail, SourceFolder, SourceItem, SourceKind,
-    SourcePage, ThemeSpec, Tile,
+    Appearance, BrowsePage, BuiltinSection, Capability, CatalogPage, Channel, CollectionCard,
+    ConfigField, ConfigLevel, ConfigOption, Episode, Fact, FieldKind, GlassEffect, GlassSpec,
+    LiveChannel, LivePlaylist, LiveStream, LoginKind, LoginPoll, LoginSpec, LoginStatus, Media,
+    MediaDetail, MediaKind, MediaPage, MusicItem, MusicLyric, MusicPage, MusicTopListGroup,
+    PageAction, PageBenefit, PageChip, PageSort, Person, PlayLine, PluginManifest, QrLogin,
+    QrMatrix, Resolved, Season, Section, SectionLayout, ShapeSpec, SourceDetail, SourceFolder,
+    SourceItem, SourceKind, SourcePage, ThemeSpec, Tile,
 };
 
 use crate::i18n::tr;

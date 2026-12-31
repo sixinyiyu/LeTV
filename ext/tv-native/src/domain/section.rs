@@ -1,8 +1,9 @@
 //! Home and detail page sections returned by `catalog` plugins.
 //!
 //! Layouts ([`SectionLayout`]) are a closed set: media rows (`hero`, `posters`, `backdrops`) take
-//! inline `items` or an on-demand `list` id; `music` carries playable [`MusicItem`] tracks; `tiles`
-//! open lists; `people`, `images`, `facts`, and `text` carry their own payloads. On detail pages
+//! inline `items` or an on-demand `list` id; `collections` carries curated movie/music collection
+//! cards; `music` / `musiclist` carry playable [`MusicItem`] tracks; `tiles` open lists; `people`,
+//! `images`, `facts`, and `text` carry their own payloads. On detail pages
 //! (`Page::Detail`), reserved ids (`overview`, `people`, `stills`, `related`) refer to
 //! [`BuiltinSection`] slots and `hero` degrades to `backdrops`. Invalid or duplicate-id sections
 //! are dropped individually up to [`MAX_SECTIONS`].
@@ -40,6 +41,8 @@ pub enum SectionLayout {
     Facts,
     Text,
     Music,
+    Musiclist,
+    Collections,
     Live,
 }
 
@@ -59,6 +62,8 @@ impl SectionLayout {
             Some("facts") => Self::Facts,
             Some("text") => Self::Text,
             Some("music") => Self::Music,
+            Some("musiclist") | Some("music-list") | Some("music_list") => Self::Musiclist,
+            Some("collections") => Self::Collections,
             Some("live") => Self::Live,
             _ => Self::Posters,
         }
@@ -111,6 +116,28 @@ pub struct Tile {
     pub page: Option<String>,
 }
 
+/// One card in a `collections` section: a movie or music collection that opens its own catalog page.
+#[derive(Debug, Clone, Default, PartialEq, JsObject, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CollectionCard {
+    #[serde(deserialize_with = "lenient::string")]
+    pub id: String,
+    #[serde(deserialize_with = "lenient::string")]
+    pub title: String,
+    /// `"movie"` (movie/TV collection) or `"music"` (playlist).
+    #[serde(default, deserialize_with = "lenient::string")]
+    pub kind: String,
+    #[serde(default, deserialize_with = "lenient::opt_string")]
+    pub image: Option<String>,
+    #[serde(default)]
+    pub images: Vec<String>,
+    #[serde(default, deserialize_with = "lenient::opt_string")]
+    pub subtitle: Option<String>,
+    /// Catalog page id (`catalog.page`) opened when the card is pressed.
+    #[serde(default, deserialize_with = "lenient::opt_string")]
+    pub page: Option<String>,
+}
+
 /// Key-value metadata row in a `facts` section.
 #[derive(Debug, Clone, Default, PartialEq, JsObject, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -139,6 +166,8 @@ pub struct Section {
     pub media: Vec<Media>,
     #[serde(default)]
     pub music: Vec<MusicItem>,
+    #[serde(default)]
+    pub collections: Vec<CollectionCard>,
     #[serde(default)]
     pub live: Vec<LiveChannel>,
     pub tiles: Vec<Tile>,
@@ -233,9 +262,40 @@ fn normalize(raw: RawSection, page: Page) -> Option<Section> {
             s.media = parsed(items, Media::normalize);
             s.list.is_some() || !s.media.is_empty()
         }
-        SectionLayout::Music => {
+        SectionLayout::Music | SectionLayout::Musiclist => {
             s.music = parsed(items, MusicItem::normalize);
             !s.music.is_empty()
+        }
+        SectionLayout::Collections => {
+            s.collections = parsed(items, |c: CollectionCard| {
+                let id = clean(Some(c.id))?;
+                let title = clean(Some(c.title))?;
+                let kind = match clean(Some(c.kind))
+                    .unwrap_or_default()
+                    .to_ascii_lowercase()
+                    .as_str()
+                {
+                    "music" => "music",
+                    _ => "movie",
+                }
+                .to_owned();
+                let images = c
+                    .images
+                    .into_iter()
+                    .filter_map(|value| clean(Some(value)))
+                    .take(3)
+                    .collect();
+                Some(CollectionCard {
+                    id,
+                    title,
+                    kind,
+                    image: clean(c.image),
+                    images,
+                    subtitle: clean(c.subtitle),
+                    page: clean(c.page),
+                })
+            });
+            !s.collections.is_empty()
         }
         SectionLayout::Live => {
             s.live = parsed(items, LiveChannel::normalize);
@@ -506,6 +566,64 @@ mod tests {
         assert_eq!(s[1].columns, Some(4));
         assert_eq!(s[1].live.len(), 1);
         assert_eq!(s[1].live[0].name, "CCTV-1");
+    }
+
+    #[test]
+    fn collection_cards_and_music_list_normalize() {
+        let s = run(
+            json!([
+                {
+                    "id": "nostalgic-collections",
+                    "title": "怀旧经典-合集",
+                    "layout": "collections",
+                    "items": [
+                        {
+                            "id": "c1",
+                            "title": "大决战系列",
+                            "kind": "movie",
+                            "images": ["https://a/1.jpg", "https://a/2.jpg", "https://a/3.jpg", "https://a/4.jpg"],
+                            "subtitle": "3 部影片 · 历史 / 战争",
+                            "page": "collection:home:x:c1"
+                        },
+                        {
+                            "id": "c2",
+                            "title": "F.I.R（飞儿乐团）",
+                            "kind": "MUSIC",
+                            "image": "https://a/c.jpg",
+                            "page": "collection:home:x:c2"
+                        },
+                        { "id": "", "title": "缺 id" }
+                    ]
+                },
+                {
+                    "id": "tracks",
+                    "title": "歌曲列表",
+                    "layout": "music-list",
+                    "items": [
+                        { "id": "m1", "title": "我们的爱", "artist": "F.I.R.", "duration": "04:47" },
+                        { "id": "", "title": "坏条目" }
+                    ]
+                }
+            ]),
+            Page::Home,
+        );
+        assert_eq!(s.len(), 2);
+        assert_eq!(s[0].layout, SectionLayout::Collections);
+        assert_eq!(s[0].collections.len(), 2);
+        assert_eq!(s[0].collections[0].kind, "movie");
+        assert_eq!(s[0].collections[0].images.len(), 3);
+        assert_eq!(
+            s[0].collections[0].page.as_deref(),
+            Some("collection:home:x:c1")
+        );
+        assert_eq!(s[0].collections[1].kind, "music");
+        assert_eq!(
+            s[0].collections[1].image.as_deref(),
+            Some("https://a/c.jpg")
+        );
+        assert_eq!(s[1].layout, SectionLayout::Musiclist);
+        assert_eq!(s[1].music.len(), 1);
+        assert_eq!(s[1].music[0].duration, Some(287));
     }
 
     #[test]

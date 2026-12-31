@@ -101,6 +101,34 @@ function Thumbnail(props: { section: Section }) {
             </Each>
           </View>
         );
+      case "collections":
+        return (
+          <View class="flex-1 flex-row items-start gap-1">
+            <Each of={[0, 1]} key="index">
+              {(_, index) => (
+                <View class="relative flex-1 overflow-hidden rounded-sm bg-secondary" style={{ height: 34 }}>
+                  <View class="absolute top-1 left-1 rounded-full bg-foreground/25" style={{ width: 22, height: 5 }} />
+                  <View class="absolute bottom-1 left-1 rounded-full bg-foreground/20" style={{ width: 36, height: 4 }} />
+                </View>
+              )}
+            </Each>
+          </View>
+        );
+      case "musiclist":
+        return (
+          <View class="flex-1 flex-col justify-center gap-1">
+            <Each of={[0, 1, 2]} key="index">
+              {(_, index) => (
+                <View class="flex-row items-center gap-1">
+                  <View class="rounded-sm bg-secondary" style={{ width: 8, height: 8 }} />
+                  <Bar width={index() === 1 ? 44 : 58} height={4} />
+                  <View class="flex-1" />
+                  <Bar width={10} height={3} />
+                </View>
+              )}
+            </Each>
+          </View>
+        );
       case "music":
         return (
           <View class="flex-1 flex-row flex-wrap items-start content-start gap-1">
@@ -203,6 +231,10 @@ function layoutLabel(section: Section): string {
       return t("channels.layout.list");
     case "music":
       return t("channels.layout.music");
+    case "musiclist":
+      return t("channels.layout.musiclist");
+    case "collections":
+      return t("channels.layout.collections");
     case "live":
       return t("channels.layout.live");
     case "tiles":
