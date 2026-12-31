@@ -145,6 +145,21 @@ function Thumbnail(props: { section: Section }) {
             </Each>
           </View>
         );
+      case "livelist":
+        return (
+          <View class="flex-1 flex-col justify-center gap-1.5">
+            <Each of={[0, 1]} key="index">
+              {(_, index) => (
+                <View class="flex-row items-center gap-1.5 rounded bg-secondary px-1 py-1">
+                  <View class="size-4 rounded bg-foreground/20" />
+                  <Bar width={index() === 0 ? 36 : 28} height={4} />
+                  <View class="flex-1" />
+                  <Bar width={14} height={5} class="bg-primary/60" />
+                </View>
+              )}
+            </Each>
+          </View>
+        );
       case "live":
         return (
           <View class="flex-1 flex-row flex-wrap items-center content-center gap-1">
@@ -237,6 +252,8 @@ function layoutLabel(section: Section): string {
       return t("channels.layout.collections");
     case "live":
       return t("channels.layout.live");
+    case "livelist":
+      return t("channels.layout.livelist");
     case "tiles":
       return t("channels.layout.tiles");
     case "people":

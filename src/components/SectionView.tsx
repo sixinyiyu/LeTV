@@ -3,6 +3,7 @@
 import { Scroll, signal, Text, View } from "nsh";
 import type { CollectionCard, Fact, LiveChannel, Media, MusicItem, Person, Section, Tile } from "tv-native";
 import { t } from "../core/i18n";
+import { playbackSession } from "../core/playback/session";
 import { sectionShowsSeeAll } from "../core/plugins/section-content";
 import { AppImage } from "./AppImage";
 import { ChannelLogo } from "./ChannelLogo";
@@ -614,75 +615,109 @@ function collectionCardWidth(): number {
 
 function CollectionTile(props: { collection: CollectionCard; onPress?: () => void }) {
   const isMusic = () => props.collection.kind === "music";
+  const isLive = () => props.collection.kind === "live";
   const images = () => {
     const list = props.collection.images ?? [];
     if (list.length > 0) return list;
     return props.collection.image ? [props.collection.image] : [];
   };
   const cover = () => props.collection.image || images()[0] || null;
-  const badge = () => (isMusic() ? t("home.collection.music") : t("home.collection.movie"));
+  const badge = () =>
+    isLive() ? t("home.collection.live") : isMusic() ? t("home.collection.music") : t("home.collection.movie");
+  const badgeIcon = () => (isLive() ? "tv" : isMusic() ? "music" : "film");
+  const badgeClass = () => (isLive() ? "bg-destructive" : "bg-primary");
+  const badgeTextClass = () => (isLive() ? "text-white" : "text-primary-foreground");
+  const badgeIconTone = () => (isLive() ? "on-scrim" : "on-primary");
   const width = () => collectionCardWidth();
   const height = () => Math.round(width() * 0.56);
   const body = (
     <View class="relative overflow-hidden rounded-(--radius) bg-secondary" style={{ width: width(), height: height() }}>
       <If
-        when={isMusic()}
+        when={isLive()}
         else={
-          <View class="absolute inset-0 flex-row">
-            <If
-              when={images().length > 0}
-              else={
-                <View class="flex-1 items-center justify-center">
-                  <Icon name="film" size="xl" tone="muted" />
-                </View>
-              }
-            >
-              {() => (
+          <If
+            when={isMusic()}
+            else={
+              <View class="absolute inset-0 flex-row">
+                <If
+                  when={images().length > 0}
+                  else={
+                    <View class="flex-1 items-center justify-center">
+                      <Icon name="film" size="xl" tone="muted" />
+                    </View>
+                  }
+                >
+                  {() => (
+                    <Each of={images().slice(0, 3)} key="index">
+                      {(src) => (
+                        <View class="flex-1 h-full overflow-hidden">
+                          <AppImage src={src()} style={{ objectFit: "cover" }} class="w-full h-full" />
+                        </View>
+                      )}
+                    </Each>
+                  )}
+                </If>
+              </View>
+            }
+          >
+            {() => (
+              <>
+                <If
+                  when={cover()}
+                  else={
+                    <View class="absolute inset-0 items-center justify-center">
+                      <Icon name="music" size="xl" tone="muted" />
+                    </View>
+                  }
+                >
+                  {(src) => (
+                    <AppImage
+                      src={src()}
+                      style={{ objectFit: "cover" }}
+                      class="absolute inset-0 w-full h-full"
+                      accessibilityLabel={props.collection.title}
+                    />
+                  )}
+                </If>
+              </>
+            )}
+          </If>
+        }
+      >
+        {() => (
+          <If
+            when={images().length > 0}
+            else={
+              <View class="absolute inset-0 items-center justify-center">
+                <Icon name="tv" size="xl" tone="muted" />
+              </View>
+            }
+          >
+            {() => (
+              <View class="absolute inset-0 flex-row items-center justify-center gap-3 px-5">
                 <Each of={images().slice(0, 3)} key="index">
                   {(src) => (
-                    <View class="flex-1 h-full overflow-hidden">
+                    <View class="flex-1 h-20 overflow-hidden items-center justify-center rounded-xl bg-secondary">
                       <AppImage src={src()} style={{ objectFit: "cover" }} class="w-full h-full" />
                     </View>
                   )}
                 </Each>
-              )}
-            </If>
-          </View>
-        }
-      >
-        {() => (
-          <>
-            <If
-              when={cover()}
-              else={
-                <View class="absolute inset-0 items-center justify-center">
-                  <Icon name="music" size="xl" tone="muted" />
-                </View>
-              }
-            >
-              {(src) => (
-                <AppImage
-                  src={src()}
-                  style={{ objectFit: "cover" }}
-                  class="absolute inset-0 w-full h-full"
-                  accessibilityLabel={props.collection.title}
-                />
-              )}
-            </If>
-          </>
+              </View>
+            )}
+          </If>
         )}
       </If>
       <View
         class="absolute inset-0"
         style={{
-          backgroundImage: isMusic()
+          backgroundImage: isMusic() || isLive()
             ? "linear-gradient(180deg, rgba(5,8,11,0.18) 0%, rgba(5,8,11,0.88) 100%)"
             : "linear-gradient(180deg, rgba(5,8,11,0.04) 0%, rgba(5,8,11,0.88) 100%)"
         }}
       />
-      <View class="absolute top-2 left-2 flex-row items-center gap-1 rounded-full bg-primary px-2 py-0.5">
-        <Icon name={isMusic() ? "music" : "film"} size="sm" tone="on-primary" />
-        <Text class="text-[11px] font-bold text-primary-foreground">{badge()}</Text>
+      <View class={`absolute top-2 left-2 flex-row items-center gap-1 rounded-full px-2 py-0.5 ${badgeClass()}`}>
+        <Icon name={badgeIcon()} size="sm" tone={badgeIconTone()} />
+        <Text class={`text-[11px] font-bold ${badgeTextClass()}`}>{badge()}</Text>
       </View>
       <View class="absolute inset-x-0 bottom-0 flex-row items-end justify-between gap-2 p-3">
         <View class="min-w-0 flex-1 flex-col">
@@ -727,6 +762,87 @@ function CollectionsRow(props: {
         </Each>
       </View>
     </Scroll>
+  );
+}
+
+function LiveTrackList(props: {
+  channels: LiveChannel[];
+  onPlay?: (channel: LiveChannel) => void;
+}) {
+  const isPlaying = (channel: LiveChannel) => playbackSession()?.mediaId === `live:${channel.name}`;
+  const metaOf = (channel: LiveChannel) =>
+    [channel.group?.trim(), t("home.collection.live_status")].filter(Boolean).join(" · ");
+  return (
+    <View class="flex-col gap-3">
+      <Each of={props.channels} key={(channel) => channel.name}>
+        {(channel, index) => {
+          const active = () => isPlaying(channel());
+          const body = (
+            <View
+              classList={{
+                "border-primary/40 bg-primary/8": active(),
+                "border-border bg-card": !active(),
+              }}
+              class="flex-row items-center gap-4 rounded-(--radius) border px-4 py-3"
+            >
+              <View class="w-7 shrink-0 items-center justify-center">
+                <If
+                  when={active()}
+                  else={
+                    <Text class="text-[13px] font-bold text-muted-foreground">
+                      {String(index() + 1).padStart(2, "0")}
+                    </Text>
+                  }
+                >
+                  {() => (
+                    <View class="h-5 flex-row items-end gap-0.5">
+                      <View class="w-1 rounded-full bg-primary" style={{ height: 10 }} />
+                      <View class="w-1 rounded-full bg-primary" style={{ height: 18 }} />
+                      <View class="w-1 rounded-full bg-primary" style={{ height: 13 }} />
+                    </View>
+                  )}
+                </If>
+              </View>
+              <ChannelLogo name={channel().name} logo={channel().logo} size="lg" active={active()} />
+              <View class="min-w-0 flex-1 flex-col gap-1">
+                <View class="flex-row items-center gap-2">
+                  <Text class="min-w-0 text-[17px] font-bold text-foreground line-clamp-1">{channel().name}</Text>
+                  <If when={active()}>
+                    <View class="rounded-full bg-primary/15 px-2 py-0.5">
+                      <Text class="text-[11px] font-bold text-primary">{t("home.collection.playing")}</Text>
+                    </View>
+                  </If>
+                </View>
+                <If when={metaOf(channel())}>
+                  {(meta) => <Text class="text-[12px] text-muted-foreground line-clamp-1">{meta()}</Text>}
+                </If>
+              </View>
+              <View
+                class={`shrink-0 flex-row items-center gap-1.5 rounded-full px-4 py-2 ${
+                  active() ? "bg-primary" : "bg-primary/15"
+                }`}
+              >
+                <Icon name={active() ? "pause" : "play"} size="sm" tone={active() ? "on-primary" : "foreground"} />
+                <Text class={`text-[13px] font-bold ${active() ? "text-primary-foreground" : "text-primary"}`}>
+                  {active() ? t("home.collection.playing") : t("home.collection.play")}
+                </Text>
+              </View>
+            </View>
+          );
+          return props.onPlay ? (
+            <Pressable
+              onPress={() => props.onPlay?.(channel())}
+              accessibilityLabel={channel().name}
+              class="rounded-(--radius)"
+            >
+              {body}
+            </Pressable>
+          ) : (
+            body
+          );
+        }}
+      </Each>
+    </View>
   );
 }
 
@@ -980,6 +1096,10 @@ export function SectionView(props: SectionViewProps) {
           cols={props.section.columns ?? 4}
           onPress={props.onPlayLive}
         />
+      </If>
+
+      <If when={props.section.layout === "livelist"}>
+        <LiveTrackList channels={props.section.live} onPlay={props.onPlayLive} />
       </If>
 
       <If when={props.section.layout === "tiles"}>

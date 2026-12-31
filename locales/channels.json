@@ -132,6 +132,10 @@
     "en": "Live channels",
     "zh": "直播频道"
   },
+  "channels.layout.livelist": {
+    "en": "Live channel list",
+    "zh": "直播频道列表"
+  },
   "channels.layout.tiles": {
     "en": "Category shortcuts",
     "zh": "分类入口"

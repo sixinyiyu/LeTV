@@ -5,7 +5,7 @@ import { AppImage } from "./AppImage";
 export function ChannelLogo(props: {
   name: string;
   logo?: string | null;
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "lg";
   active?: boolean;
 }) {
   const failedSrc = signal<string | null>(null);
@@ -15,9 +15,10 @@ export function ChannelLogo(props: {
   };
   const initials = () => Array.from(props.name.trim()).slice(0, 2).join("") || "?";
   const md = () => props.size === "md";
+  const lg = () => props.size === "lg";
   return (
     <View
-      class={`${md() ? "size-11 rounded-[10px]" : "size-8 rounded-lg"} shrink-0 items-center justify-center overflow-hidden ${
+      class={`${lg() ? "size-16 rounded-2xl" : md() ? "size-11 rounded-[10px]" : "size-8 rounded-lg"} shrink-0 items-center justify-center overflow-hidden ${
         src()
           ? props.active
             ? "bg-primary/15 ring-1 ring-primary/40"
@@ -28,7 +29,10 @@ export function ChannelLogo(props: {
       <If
         when={src()}
         else={
-          <Text class={`${md() ? "text-[11px]" : "text-[10px]"} font-bold text-primary`} accessibilityLabel={props.name}>
+          <Text
+            class={`${lg() ? "text-[18px]" : md() ? "text-[11px]" : "text-[10px]"} font-bold text-primary`}
+            accessibilityLabel={props.name}
+          >
             {initials()}
           </Text>
         }

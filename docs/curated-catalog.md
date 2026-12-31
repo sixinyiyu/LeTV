@@ -445,14 +445,14 @@ Catalog
 | `music` | 音乐 | `items` 中 `kind=music` 的条目 |
 | `text` | 文字 | 组件自身的 `text`；未填写时可按 `itemIds` 取条目的 `text` / `content` |
 | `tiles` | 分类入口 | 组件自身的 `tiles` |
-| `collections` | 合集卡片 | 组件自身的 `collections`；每张卡片是一个影视合集或音乐歌单 |
+| `collections` | 合集卡片 | 组件自身的 `collections`；每张卡片是一个影视合集、音乐歌单或直播合集 |
 
 - `widgetType` 与 `itemIds` 中条目的 `kind` 必须匹配；不匹配或不存在的条目会被忽略。
 - `text` 组件的取值为：`widget.text` 优先；为空时把 `itemIds` 对应条目的 `text` 或 `content` 用空行拼接。取不到任何文字时该组件不显示。
 - `tiles` 组件不依赖 `items`。
 - `live` 组件会忽略 `subject.type`，固定使用直播布局，并按 `subject.columns` 显示列数；频道没有 `logo` 时用频道名称前两个字作为台标占位。
 - `music` 组件会忽略 `subject.type`，固定使用音乐卡片布局，并按 `subject.columns` 显示列数（建议 4 列）；每张卡片显示封面、曲名、歌手与专辑，点击后直接用条目的 `url` 播放并按专题内顺序播放。
-- `collections` 组件会忽略 `subject.type`，固定使用合集卡片布局；卡片带「影视合集 / 音乐歌单」角标，点击后打开 `catalog.page` 的合集页面。
+- `collections` 组件会忽略 `subject.type`，固定使用合集卡片布局；卡片带「影视合集 / 音乐歌单 / 直播合集」角标，点击后打开 `catalog.page` 的合集页面。
 - 同一 `itemId` 可以在多个组件中出现，顶层 `items` 只需定义一次。
 
 ### `collections` 子项
@@ -470,16 +470,17 @@ Catalog
 |---|---|---|
 | `id` | 是 | 合集 ID，同一专题内唯一；用于生成合集页面 ID |
 | `title` | 是 | 合集名称 |
-| `kind` | 否 | `movie`（影视合集，默认）或 `music`（音乐歌单） |
-| `itemIds` | 是 | 引用顶层 `items[].id`，按顺序展示；`movie` 取 `movie` / `tv` 条目，`music` 取 `music` 条目 |
-| `subtitle` | 否 | 卡片副标题与合集页副标题；不填时自动生成（如 `3 部影片 · 历史 / 战争`、`3 首歌曲 · 我们的爱 / Lydia / 千年之恋`） |
-| `images` | 否 | 卡片封面图数组（最多 3 张）；不填时影视合集取前 3 个条目的海报拼贴，音乐歌单取首个条目的封面 |
+| `kind` | 否 | `movie`（影视合集，默认）、`music`（音乐歌单）或 `live`（直播合集） |
+| `itemIds` | 是 | 引用顶层 `items[].id`，按顺序展示；`movie` 取 `movie` / `tv` 条目，`music` 取 `music` 条目，`live` 取 `live` 条目 |
+| `subtitle` | 否 | 卡片副标题与合集页副标题；不填时自动生成（如 `3 部影片 · 历史 / 战争`、`3 首歌曲 · 我们的爱 / Lydia / 千年之恋`、`3 个直播频道 · A / B / C`） |
+| `images` | 否 | 卡片封面图数组（最多 3 张）；不填时影视合集取前 3 个条目的海报拼贴，音乐歌单取首个条目的封面，直播合集取前 3 个频道的台标 |
 | `image` | 否 | 单张封面图；优先于自动派生的封面 |
 | `description` | 否 | 合集页说明文字 |
-| `sectionTitle` | 否 | 合集页内容区块标题，默认 `影片列表` / `歌曲列表` |
+| `sectionTitle` | 否 | 合集页内容区块标题，默认 `影片列表` / `歌曲列表` / `直播频道` |
 
 - 影视合集打开后使用 `list` 布局，每行显示海报、片名、评分、年份/时长/类型与简介，点击影片打开详情页并继续播放。
 - 音乐歌单打开后使用 `musiclist` 布局，按顺序列出歌曲并支持「播放全部」与单曲播放。
+- 直播合集打开后使用 `livelist` 布局，每行显示频道台标、名称、分组与直播状态，点击任意频道直接开始直播播放（无需进入详情页）。
 
 ### `tiles` 子项
 

@@ -44,6 +44,7 @@ pub enum SectionLayout {
     Musiclist,
     Collections,
     Live,
+    Livelist,
 }
 
 impl SectionLayout {
@@ -65,6 +66,7 @@ impl SectionLayout {
             Some("musiclist") | Some("music-list") | Some("music_list") => Self::Musiclist,
             Some("collections") => Self::Collections,
             Some("live") => Self::Live,
+            Some("livelist") | Some("live-list") | Some("live_list") => Self::Livelist,
             _ => Self::Posters,
         }
     }
@@ -124,7 +126,7 @@ pub struct CollectionCard {
     pub id: String,
     #[serde(deserialize_with = "lenient::string")]
     pub title: String,
-    /// `"movie"` (movie/TV collection) or `"music"` (playlist).
+    /// `"movie"` (movie/TV collection), `"music"` (playlist) or `"live"` (live channels).
     #[serde(default, deserialize_with = "lenient::string")]
     pub kind: String,
     #[serde(default, deserialize_with = "lenient::opt_string")]
@@ -276,6 +278,7 @@ fn normalize(raw: RawSection, page: Page) -> Option<Section> {
                     .as_str()
                 {
                     "music" => "music",
+                    "live" => "live",
                     _ => "movie",
                 }
                 .to_owned();
@@ -297,7 +300,7 @@ fn normalize(raw: RawSection, page: Page) -> Option<Section> {
             });
             !s.collections.is_empty()
         }
-        SectionLayout::Live => {
+        SectionLayout::Live | SectionLayout::Livelist => {
             s.live = parsed(items, LiveChannel::normalize);
             !s.live.is_empty()
         }
@@ -592,6 +595,12 @@ mod tests {
                             "image": "https://a/c.jpg",
                             "page": "collection:home:x:c2"
                         },
+                        {
+                            "id": "c3",
+                            "title": "直播合集",
+                            "kind": "live",
+                            "page": "collection:home:x:c3"
+                        },
                         { "id": "", "title": "缺 id" }
                     ]
                 },
@@ -603,13 +612,26 @@ mod tests {
                         { "id": "m1", "title": "我们的爱", "artist": "F.I.R.", "duration": "04:47" },
                         { "id": "", "title": "坏条目" }
                     ]
+                },
+                {
+                    "id": "channels",
+                    "title": "直播频道",
+                    "layout": "live-list",
+                    "items": [
+                        {
+                            "name": "A",
+                            "group": "综合频道",
+                            "streams": [{ "url": "https://live.example.com/a.m3u8" }]
+                        },
+                        { "name": "", "streams": [{ "url": "https://live.example.com/bad.m3u8" }] }
+                    ]
                 }
             ]),
             Page::Home,
         );
-        assert_eq!(s.len(), 2);
+        assert_eq!(s.len(), 3);
         assert_eq!(s[0].layout, SectionLayout::Collections);
-        assert_eq!(s[0].collections.len(), 2);
+        assert_eq!(s[0].collections.len(), 3);
         assert_eq!(s[0].collections[0].kind, "movie");
         assert_eq!(s[0].collections[0].images.len(), 3);
         assert_eq!(
@@ -621,9 +643,14 @@ mod tests {
             s[0].collections[1].image.as_deref(),
             Some("https://a/c.jpg")
         );
+        assert_eq!(s[0].collections[2].kind, "live");
         assert_eq!(s[1].layout, SectionLayout::Musiclist);
         assert_eq!(s[1].music.len(), 1);
         assert_eq!(s[1].music[0].duration, Some(287));
+        assert_eq!(s[2].layout, SectionLayout::Livelist);
+        assert_eq!(s[2].live.len(), 1);
+        assert_eq!(s[2].live[0].name, "A");
+        assert_eq!(s[2].live[0].group.as_deref(), Some("综合频道"));
     }
 
     #[test]

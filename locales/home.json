@@ -19,5 +19,21 @@
   "home.collection.play_all": {
     "en": "Play all",
     "zh": "播放全部"
+  },
+  "home.collection.live": {
+    "en": "Live collection",
+    "zh": "直播合集"
+  },
+  "home.collection.playing": {
+    "en": "Now playing",
+    "zh": "正在播放"
+  },
+  "home.collection.live_status": {
+    "en": "Live",
+    "zh": "直播中"
+  },
+  "home.collection.play": {
+    "en": "Play",
+    "zh": "播放"
   }
 }

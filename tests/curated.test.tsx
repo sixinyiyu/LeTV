@@ -659,3 +659,67 @@ test("Le优选 renders movie and music collection cards and opens their collecti
   await app.press("Lydia");
   await app.waitFor("2 / 2");
 });
+
+test("Le优选 renders a live collection card and plays a selected live channel directly", async () => {
+  const document = {
+    schema: "letv.curated/v1",
+    name: "Le优选演示",
+    channels: [
+      {
+        id: "home",
+        title: "首页",
+        subjects: [
+          {
+            id: "demo-live-collections",
+            title: "直播合集",
+            type: "collections",
+            widgets: [
+              {
+                id: "live-collections-widget",
+                widgetType: "collections",
+                collections: [
+                  { id: "live-demo", title: "直播合集示例", kind: "live", itemIds: ["live-a", "live-b", "live-c"] },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    items: [
+      { id: "live-a", kind: "live", title: "A 频道", group: "综合频道", streams: [{ url: "https://live.example.com/a.m3u8" }] },
+      { id: "live-b", kind: "live", title: "B 频道", group: "体育频道", streams: [{ url: "https://live.example.com/b.m3u8" }] },
+      { id: "live-c", kind: "live", title: "C 频道", group: "电影频道", streams: [{ url: "https://live.example.com/c.m3u8" }] },
+    ],
+  };
+  const url = `${CURATED_URL}?live-collection=1`;
+  const app = await open("../App.tsx", {
+    locale: "zh-CN",
+    storage: {
+      "letv.plugin-home-catalog.v1": '"curated"',
+      "letv.plugin-configs.v1": JSON.stringify({ curated: { url } }),
+    },
+    network: { [`GET ${url}`]: { body: document } },
+    width: 1200,
+    height: 1600,
+  });
+  await app.waitFor("直播合集");
+  expect(app.shows("直播合集示例")).toBe(true);
+  expect(app.shows("3 个直播频道 · A 频道 / B 频道 / C 频道")).toBe(true);
+
+  await app.press("直播合集示例");
+  await app.waitFor("直播频道");
+  expect(app.shows("A 频道")).toBe(true);
+  expect(app.shows("B 频道")).toBe(true);
+  expect(app.shows("C 频道")).toBe(true);
+  expect(app.shows("综合频道 · 直播中")).toBe(true);
+  expect(app.shows("播放")).toBe(true);
+
+  await app.press("A 频道");
+  await app.waitFor("id:player-native");
+  await app.waitUntil(() => {
+    const native = app.nativeProps("id:player-native");
+    const media = (native?.props as { media?: { url?: string } } | undefined)?.media;
+    return media?.url === "https://live.example.com/a.m3u8";
+  });
+});

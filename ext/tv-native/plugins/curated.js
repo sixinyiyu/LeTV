@@ -489,7 +489,9 @@ function subjectIdsOf(subject) {
 
 function collectionKindOf(raw) {
   const kind = text(raw.kind || raw.type).toLowerCase();
-  return kind === "music" ? "music" : "movie";
+  if (kind === "music") return "music";
+  if (kind === "live") return "live";
+  return "movie";
 }
 
 function collectionItemsOf(catalog, raw, kind) {
@@ -499,7 +501,9 @@ function collectionItemsOf(catalog, raw, kind) {
     .map((id) => catalog.items.get(id))
     .filter((item) => {
       if (!item) return false;
-      return kind === "music" ? item.kind === "music" : item.kind === "movie" || item.kind === "tv";
+      if (kind === "music") return item.kind === "music";
+      if (kind === "live") return item.kind === "live";
+      return item.kind === "movie" || item.kind === "tv";
     });
 }
 
@@ -507,6 +511,10 @@ function collectionSubtitle(kind, matched) {
   if (kind === "music") {
     const titles = matched.slice(0, 4).map((item) => item.title).filter(Boolean);
     return `${matched.length} 首歌曲${titles.length ? ` · ${titles.join(" / ")}` : ""}`;
+  }
+  if (kind === "live") {
+    const names = matched.slice(0, 4).map((item) => text(item.channel?.name || item.title)).filter(Boolean);
+    return `${matched.length} 个直播频道${names.length ? ` · ${names.join(" / ")}` : ""}`;
   }
   const genres = [];
   for (const item of matched) {
@@ -526,6 +534,9 @@ function collectionImagesOf(raw, kind, matched) {
   if (isHttpUrl(image)) return [image];
   if (kind === "music") {
     return matched.map((item) => text(item.music?.artwork)).filter(isHttpUrl).slice(0, 1);
+  }
+  if (kind === "live") {
+    return matched.map((item) => text(item.channel?.logo)).filter(isHttpUrl).slice(0, 3);
   }
   return matched
     .map((item) => text(item.media?.poster || item.media?.backdrop))
@@ -583,14 +594,17 @@ function collectionPage(catalog, channel, subject, rawCollection) {
   if (matched.length === 0) return null;
   const collectionId = text(raw.id);
   const title = text(raw.title) || subject.title;
-  const sectionTitle = text(raw.sectionTitle) || (kind === "music" ? "歌曲列表" : "影片列表");
+  const sectionTitle =
+    text(raw.sectionTitle) || (kind === "music" ? "歌曲列表" : kind === "live" ? "直播频道" : "影片列表");
   /** @type {any} */
   const page = {
     id: `collection:${channel.id}:${subject.id}:${collectionId}`,
     template: "topic",
     title,
     subtitle: text(raw.subtitle) || collectionSubtitle(kind, matched),
-    description: text(raw.description) || (kind === "music" ? "点击任意歌曲即可播放" : "点击影片查看详情并播放"),
+    description:
+      text(raw.description) ||
+      (kind === "music" ? "点击任意歌曲即可播放" : kind === "live" ? "点击任意频道即可直接播放" : "点击影片查看详情并播放"),
     sections: [],
   };
   if (kind === "music") {
@@ -599,6 +613,13 @@ function collectionPage(catalog, channel, subject, rawCollection) {
       title: sectionTitle,
       layout: "musiclist",
       items: matched.map((item) => item.music).filter(Boolean),
+    }];
+  } else if (kind === "live") {
+    page.sections = [{
+      id: `${subject.id}:${collectionId}:channels`,
+      title: sectionTitle,
+      layout: "livelist",
+      items: matched.map((item) => item.channel).filter(Boolean),
     }];
   } else {
     page.sections = [{

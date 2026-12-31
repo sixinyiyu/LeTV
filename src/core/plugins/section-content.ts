@@ -20,6 +20,7 @@ export function sectionHasContent(section: Section): boolean {
     case "collections":
       return section.collections.length > 0;
     case "live":
+    case "livelist":
       return section.live.length > 0;
     case "tiles":
       return section.tiles.length > 0;
