@@ -93,3 +93,90 @@ test("a plugin installed from a repository feeds the home page", async () => {
   await app.waitFor("演示电影");
   expect(app.dialogs().length).toBeGreaterThan(0);
 });
+
+
+const PLUGIN_SOURCE_V2 = PLUGIN_SOURCE.replace('"version": 1', '"version": 2');
+
+function hostedPluginSource(id: string, version: number, hosts: string[]): string {
+  return [
+    "// ==LeTVPlugin==",
+    "// {",
+    `//   "id": "${id}",`,
+    '//   "name": "演示更新插件",',
+    `//   "version": ${version},`,
+    '//   "api": 2,',
+    '//   "provides": ["catalog"],',
+    `//   "hosts": ${JSON.stringify(hosts)}`,
+    "// }",
+    "// ==/LeTVPlugin==",
+    "export const catalog = {",
+    "  home() { return []; },",
+    "  channels() { return []; },",
+    "  list() { return { items: [], hasMore: false }; },",
+    "  detail() { return null; },",
+    "  search() { return { items: [], hasMore: false }; },",
+    "  page() { return null; },",
+    "};",
+  ].join("\n");
+}
+
+test("startup refreshes an installed subscribed plugin when its remote script changes", async () => {
+  const app = await open("../App.tsx", {
+    locale: "zh-CN",
+    storage: {
+      "letv.plugins.v1": JSON.stringify({
+        "demo-catalog": {
+          source: PLUGIN_SOURCE,
+          repositoryUrl: INDEX_URL,
+          url: PLUGIN_URL,
+          installedAt: 1,
+        },
+      }),
+    },
+    network: { [`GET ${PLUGIN_URL}`]: { body: PLUGIN_SOURCE_V2 } },
+    width: 1200,
+    height: 1600,
+  });
+  await app.waitFor("首页");
+  await app.press("role:tab[设置]");
+  await app.waitFor("设置");
+  await app.press("能力插件");
+  await app.waitFor("版本 2 · 订阅");
+  const plugins = JSON.parse(app.storage()["letv.plugins.v1"] ?? "{}");
+  expect(plugins["demo-catalog"].source).toBe(PLUGIN_SOURCE_V2);
+});
+
+test("startup stages a plugin update that needs new hosts until the user confirms", async () => {
+  const oldSource = hostedPluginSource("demo-hosted", 1, ["plugins.example.com"]);
+  const newSource = hostedPluginSource("demo-hosted", 2, ["plugins.example.com", "api.example.com"]);
+  const app = await open("../App.tsx", {
+    locale: "zh-CN",
+    storage: {
+      "letv.plugins.v1": JSON.stringify({
+        "demo-hosted": {
+          source: oldSource,
+          url: PLUGIN_URL,
+          installedAt: 1,
+        },
+      }),
+    },
+    network: { [`GET ${PLUGIN_URL}`]: { body: newSource } },
+    width: 1200,
+    height: 1600,
+  });
+  await app.waitFor("首页");
+  await app.press("role:tab[设置]");
+  await app.waitFor("设置");
+  await app.press("能力插件");
+  await app.waitFor("有新版本 2：需要访问新的域名，确认后才会更新");
+  let plugins = JSON.parse(app.storage()["letv.plugins.v1"] ?? "{}");
+  expect(plugins["demo-hosted"].source).toBe(oldSource);
+  expect(plugins["demo-hosted"].pendingSource).toBe(newSource);
+
+  app.onDialog((dialog) => dialog.buttons[dialog.buttons.length - 1] ?? null);
+  await app.press("更新到版本 2");
+  await app.waitFor("版本 2 · 订阅");
+  plugins = JSON.parse(app.storage()["letv.plugins.v1"] ?? "{}");
+  expect(plugins["demo-hosted"].source).toBe(newSource);
+  expect(plugins["demo-hosted"].pendingSource).toBeUndefined();
+});

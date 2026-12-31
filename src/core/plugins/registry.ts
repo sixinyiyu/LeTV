@@ -65,6 +65,8 @@ export interface PluginInfo {
   origin: PluginOrigin;
   repositoryUrl?: string;
   url?: string;
+  /** A newer remote script waiting for confirmation before it replaces the installed one. */
+  pending?: { version: number; hosts: string[] };
   /** Inline settings for virtual catalog entries (e.g. an imported TVBox/MacCMS site). */
   config?: Record<string, string>;
 }
@@ -119,12 +121,19 @@ export function listPlugins(language: string): PluginInfo[] {
   for (const [id, record] of Object.entries(installedPlugins())) {
     try {
       const manifest = Plugins.manifest(record.source, language);
-      out.push(
-        infoFromManifest(record.source, manifest, "subscribed", {
-          repositoryUrl: record.repositoryUrl,
-          url: record.url,
-        }),
-      );
+      const info = infoFromManifest(record.source, manifest, "subscribed", {
+        repositoryUrl: record.repositoryUrl,
+        url: record.url,
+      });
+      if (record.pendingSource) {
+        try {
+          const pending = Plugins.manifest(record.pendingSource, language);
+          if (pending.id === id) info.pending = { version: pending.version, hosts: pending.hosts ?? [] };
+        } catch (error) {
+          console.warn(`pending update of plugin ${id} can no longer be read`, error);
+        }
+      }
+      out.push(info);
     } catch (error) {
       console.warn(`plugin ${id} can no longer be read`, error);
     }
@@ -393,6 +402,110 @@ export function installPluginSource(
     installedAt: Date.now(),
   });
   return infoFromManifest(source, manifest, "subscribed", origin);
+}
+
+/** Whether every host the new script asks for was already reachable under the installed manifest. */
+function hostsCovered(oldHosts: readonly string[], newHosts: readonly string[]): boolean {
+  return newHosts.every((raw) => {
+    const host = raw.trim().toLowerCase();
+    if (!host) return true;
+    return oldHosts.some((allowed) => {
+      const candidate = allowed.trim().toLowerCase();
+      return candidate === "*" || candidate === host || host.endsWith(`.${candidate}`);
+    });
+  });
+}
+
+/** Stages a newer script until the user confirms any newly requested host access. */
+function stagePendingPluginSource(id: string, source: string): void {
+  const record = installedPlugins()[id];
+  if (!record || record.pendingSource === source) return;
+  saveInstalledPlugin(id, { ...record, pendingSource: source });
+}
+
+/** Clears a pending update, e.g. when the upstream script returns to the installed version. */
+function clearPendingPluginSource(id: string): void {
+  const record = installedPlugins()[id];
+  if (!record?.pendingSource) return;
+  const next = { ...record };
+  delete next.pendingSource;
+  saveInstalledPlugin(id, next);
+}
+
+export interface SubscribedPluginRefreshResult {
+  updated: string[];
+  pending: string[];
+  failed: { id: string; reason: string }[];
+}
+
+let subscribedRefresh: Promise<SubscribedPluginRefreshResult> | null = null;
+
+async function refreshSubscribedPluginsOnce(language: string): Promise<SubscribedPluginRefreshResult> {
+  const result: SubscribedPluginRefreshResult = { updated: [], pending: [], failed: [] };
+  for (const [id, record] of Object.entries(installedPlugins())) {
+    if (!record.url) continue;
+    try {
+      const source = await fetchPluginSource(record.url);
+      if (source === record.source) {
+        clearPendingPluginSource(id);
+        continue;
+      }
+      const parsed = readPluginManifest(source, language);
+      if (!parsed.ok) {
+        result.failed.push({ id, reason: parsed.reason });
+        continue;
+      }
+      if (parsed.manifest.id !== id) {
+        result.failed.push({ id, reason: `plugin id changed to ${parsed.manifest.id}` });
+        continue;
+      }
+      const current = readPluginManifest(record.source, language);
+      const currentHosts = current.ok ? (current.manifest.hosts ?? []) : [];
+      const nextHosts = parsed.manifest.hosts ?? [];
+      if (!hostsCovered(currentHosts, nextHosts)) {
+        stagePendingPluginSource(id, source);
+        result.pending.push(id);
+        continue;
+      }
+      const next = { ...record, source, installedAt: Date.now() };
+      delete next.pendingSource;
+      saveInstalledPlugin(id, next);
+      result.updated.push(id);
+    } catch (error) {
+      result.failed.push({ id, reason: errorMessage(error) });
+    }
+  }
+  return result;
+}
+
+/**
+ * Re-checks every installed remote plugin against its fixed subscription URL. Changed scripts
+ * with the same plugin id and no new host access replace the installed script in place; scripts
+ * that ask for new hosts are held as pending until the user confirms.
+ */
+export function refreshSubscribedPlugins(language: string = uiLanguage()): Promise<SubscribedPluginRefreshResult> {
+  if (subscribedRefresh) return subscribedRefresh;
+  let task: Promise<SubscribedPluginRefreshResult>;
+  task = refreshSubscribedPluginsOnce(language).finally(() => {
+    if (subscribedRefresh === task) subscribedRefresh = null;
+  });
+  subscribedRefresh = task;
+  return task;
+}
+
+/** Applies a pending update after the user confirmed its new host access. */
+export function applyPendingPluginUpdate(id: string, language: string = uiLanguage()): PluginInfo | null {
+  const record = installedPlugins()[id];
+  if (!record?.pendingSource) return null;
+  const parsed = readPluginManifest(record.pendingSource, language);
+  if (!parsed.ok || parsed.manifest.id !== id) return null;
+  const next = { ...record, source: record.pendingSource, installedAt: Date.now() };
+  delete next.pendingSource;
+  saveInstalledPlugin(id, next);
+  return infoFromManifest(next.source, parsed.manifest, "subscribed", {
+    repositoryUrl: next.repositoryUrl,
+    url: next.url,
+  });
 }
 
 /** Removes a remote plugin, its settings, and its plugin storage. */

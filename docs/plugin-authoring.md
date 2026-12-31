@@ -145,6 +145,7 @@ export const catalog = {
 3. **插件级配置**：`settings` 配置项（text/secret/url/select/bool）显示在插件卡片里，直接持久化到 `letv.plugin-configs.v1`；调用插件时作为 `PluginRef.config` 传入。
 4. **首页资源集**：`letv.plugin-home-catalog.v1` 记录所选 `catalog` 资源集实现 id；默认 `douban`，其次第一个可用的 `catalog` 插件。必填配置未填时首页显示「需要配置」并引导到能力插件页。
 5. **动态首页**：`HomePage` 用 `resource` 调 `Catalog.home(PluginRef)`（带取消票据，AbortSignal 触发 `Plugins.cancel`），拿到带布局的资源集视图 `Section[]` 后，交给 `src/components/SectionView.tsx` 按 `layout` 渲染版式：`hero` / `posters` / `backdrops` / `row1` / `row2` / `row3` / `row4` / `list` / `live` / `tiles` / `people` / `images` / `facts` / `text`；空行自动跳过。行内的「查看全部」/ 分类 tile 走 `nav.openCatalogList(...)` 打开 `CatalogListPage`，用 `Catalog.list(plugin, listId, page)` 分页并支持「加载更多」。
-6. **尚未恢复**：媒体详情页（`Catalog.detail`）、搜索、影视源（`Sources.*`）、网页解析与主题插件页面不在本次范围内；远程插件目前按 id 去重、不做版本升级（后续可补）。
+6. **启动更新**：已安装的远程插件在每次应用启动且本地记录加载完成后，会重新请求各自固定的订阅地址；脚本内容变化且 id 相同、且不需要新增可访问域名时自动替换安装内容，保留配置、仓库来源与地址。若新脚本声明了安装版本未授权的新域名，则记录为待确认更新，在「能力插件」卡片中展示「更新到版本 X」按钮，用户确认新的访问权限后再应用。
+7. **尚未恢复**：媒体详情页（`Catalog.detail`）、搜索、影视源（`Sources.*`）、网页解析与主题插件页面不在本次范围内。
 
 ---

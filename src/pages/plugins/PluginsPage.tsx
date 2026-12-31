@@ -19,6 +19,7 @@ import { errorMessage, type PluginIndex, type PluginIndexEntry } from "../../cor
 import { openSettingsSection } from "../../core/prefs";
 import {
   addRepository,
+  applyPendingPluginUpdate,
   checkPluginSource,
   chooseHomeCatalog,
   cancelHomePrefetch,
@@ -213,6 +214,25 @@ function PluginCard(props: { plugin: PluginInfo; activeId: string }) {
     if (picked.action === "delete") await uninstallPlugin(props.plugin.id);
   };
 
+  const pendingUpdate = () => props.plugin.pending ?? null;
+  const applyUpdate = async () => {
+    const pending = pendingUpdate();
+    if (!pending) return;
+    const picked = await AlertDialog.show({
+      title: t("plugins.update_plugin"),
+      description: t("plugins.access", {
+        version: pending.version,
+        provides: capabilityList(props.plugin.provides),
+        hosts: hostsText(pending.hosts),
+      }),
+      actions: [
+        { id: "cancel", label: t("common.cancel"), role: "cancel" },
+        { id: "update", label: t("plugins.update_to", { version: pending.version }), role: "default" },
+      ],
+    });
+    if (picked.action === "update") applyPendingPluginUpdate(props.plugin.id, uiLanguage());
+  };
+
   return (
     <Card class={compact() ? "p-2.5" : "p-3"}>
       <View class="flex-col gap-1.5">
@@ -277,6 +297,22 @@ function PluginCard(props: { plugin: PluginInfo; activeId: string }) {
 
         <If when={props.plugin.origin === "subscribed"}>
           <Text class="text-[12px] text-muted-foreground">{accessLine(props.plugin.hosts)}</Text>
+        </If>
+
+        <If when={pendingUpdate()}>
+          {(pending) => (
+            <View class="flex-row flex-wrap items-center justify-between gap-2 rounded-xl bg-secondary px-3 py-2">
+              <Text class="min-w-[220px] flex-1 text-[12px] text-warning">
+                {t("plugins.pending", { version: pending().version })}
+              </Text>
+              <Button
+                label={t("plugins.update_to", { version: pending().version })}
+                size="sm"
+                variant="primary"
+                onPress={applyUpdate}
+              />
+            </View>
+          )}
         </If>
 
         <If when={settings().length > 0}>

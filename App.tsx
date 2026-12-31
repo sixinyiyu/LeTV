@@ -1,4 +1,4 @@
-import { effect, mount, View } from "nsh";
+import { effect, mount, untracked, View } from "nsh";
 import { NavStack } from "nsh/base";
 import { Window } from "nsh/desktop";
 import { setLocale } from "nsh/i18n";
@@ -8,6 +8,7 @@ import { MusicMiniPlayer } from "./src/components/MusicMiniPlayer";
 import { MusicPlaybackHost } from "./src/components/MusicPlaybackHost";
 import { DESKTOP_TITLE_BAR_HEIGHT, formFactor, FORM, LaunchCover } from "./src/components/ui";
 import { languageLocale, languagePref } from "./src/core/prefs";
+import { installedPluginsLoaded, refreshSubscribedPlugins } from "./src/core/plugins";
 import { DesktopLayout, PhoneLayout, TabletLayout, TvLayout } from "./src/layouts";
 import { CatalogListPage } from "./src/pages/catalog/CatalogListPage";
 import { CatalogPageRoute } from "./src/pages/catalog/CatalogPageRoute";
@@ -46,6 +47,16 @@ function App() {
   // Apply the device-local language preference ("" follows the system) to nsh's i18n.
   effect(() => {
     setLocale(languageLocale(languagePref()));
+  });
+
+  // Subscribed plugins keep fixed repository URLs; check those files at start-up and refresh changed scripts.
+  effect(() => {
+    if (!installedPluginsLoaded()) return;
+    untracked(() => {
+      void refreshSubscribedPlugins().catch((error) => {
+        console.warn("checking subscribed plugin updates failed", error);
+      });
+    });
   });
 
   return (

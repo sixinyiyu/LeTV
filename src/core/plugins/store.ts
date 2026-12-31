@@ -11,6 +11,8 @@ export interface InstalledPluginRecord {
   repositoryUrl?: string;
   /** The absolute address the script was downloaded from. */
   url?: string;
+  /** A newer script waiting for the user to confirm newly requested host access. */
+  pendingSource?: string;
   /** Milliseconds since the epoch. */
   installedAt: number;
 }
@@ -45,6 +47,8 @@ function parseInstalled(raw: unknown): InstalledPluginMap | null {
       source: value.source,
       repositoryUrl: typeof value.repositoryUrl === "string" && value.repositoryUrl ? value.repositoryUrl : undefined,
       url: typeof value.url === "string" && value.url ? value.url : undefined,
+      pendingSource:
+        typeof value.pendingSource === "string" && value.pendingSource.trim() ? value.pendingSource : undefined,
       installedAt: typeof value.installedAt === "number" && Number.isFinite(value.installedAt) ? value.installedAt : 0,
     };
   }
@@ -91,6 +95,11 @@ const homeCatalogStore = persisted<string>(PLUGIN_HOME_CATALOG_STORAGE_KEY, "", 
 /** Installed remote plugins by id (reactive). */
 export function installedPlugins(): InstalledPluginMap {
   return installedStore.get();
+}
+
+/** Whether the persisted installed-plugin records have finished loading at start-up. */
+export function installedPluginsLoaded(): boolean {
+  return installedStore.loaded();
 }
 
 /** Records (or replaces) a remote plugin. */
