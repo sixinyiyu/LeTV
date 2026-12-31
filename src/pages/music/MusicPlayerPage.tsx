@@ -49,7 +49,6 @@ import {
   musicPlaybackLoading as playbackLoading,
   musicPrevious,
   musicRetry,
-  musicSeekDisabled as seekDisabled,
   musicSwitchTo,
   musicSeekTo,
   musicTogglePlay,
@@ -207,17 +206,16 @@ function Transport(props: {
   paused: boolean;
   canPrev: boolean;
   canNext: boolean;
-  canSeek: boolean;
   disabled: boolean;
   compact: boolean;
   onPrev: () => void;
   onNext: () => void;
   onToggle: () => void;
-  onSeekBy: (seconds: number) => void;
+  onPlaylist?: () => void;
   warm?: boolean;
 }) {
   return (
-    <View class="flex-row items-center justify-center gap-2">
+    <View class="w-full flex-row items-center justify-center gap-2">
       <IconButton
         icon="skip-back"
         label={t("music.previous")}
@@ -225,13 +223,6 @@ function Transport(props: {
         size={props.compact ? "sm" : "md"}
         disabled={props.disabled || !props.canPrev}
         onPress={props.onPrev}
-      />
-      <Button
-        label={t("music.back_10")}
-        size="sm"
-        variant="secondary"
-        disabled={props.disabled || !props.canSeek}
-        onPress={() => props.onSeekBy(-10)}
       />
       <IconButton
         icon={props.paused ? "play" : "pause"}
@@ -247,13 +238,6 @@ function Transport(props: {
         }
         onPress={props.onToggle}
       />
-      <Button
-        label={t("music.forward_10")}
-        size="sm"
-        variant="secondary"
-        disabled={props.disabled || !props.canSeek}
-        onPress={() => props.onSeekBy(10)}
-      />
       <IconButton
         icon="skip-forward"
         label={t("music.next")}
@@ -262,6 +246,19 @@ function Transport(props: {
         disabled={props.disabled || !props.canNext}
         onPress={props.onNext}
       />
+      <If when={props.onPlaylist ?? null}>
+        {(onPlaylist) => (
+          <View class="absolute right-0">
+            <IconButton
+              icon="list"
+              label={t("music.playlist")}
+              variant="secondary"
+              size={props.compact ? "sm" : "md"}
+              onPress={onPlaylist()}
+            />
+          </View>
+        )}
+      </If>
     </View>
   );
 }
@@ -381,7 +378,6 @@ export function MusicPlayerPage() {
     showControls();
     musicSeekTo(value);
   };
-  const seekBy = (offset: number) => seekTo(currentTime() + offset);
   const togglePlay = () => {
     showControls();
     musicTogglePlay();
@@ -521,22 +517,24 @@ export function MusicPlayerPage() {
                       size={wide() ? "md" : "sm"}
                       onPress={cycleTheme}
                     />
-                    <IconButton
-                      icon="list"
-                      label={t("music.playlist")}
-                      variant="scrim"
-                      size={wide() ? "md" : "sm"}
-                      onPress={() => {
-                        showControls();
-                        showQueue.set(true);
-                      }}
-                    />
-                    <If when={!immersive()}>
+                    <If when={wide()}>
+                      <IconButton
+                        icon="list"
+                        label={t("music.playlist")}
+                        variant="scrim"
+                        size="md"
+                        onPress={() => {
+                          showControls();
+                          showQueue.set(true);
+                        }}
+                      />
+                    </If>
+                    <If when={wide() && !immersive()}>
                       <IconButton
                         icon="fullscreen"
                         label={t("music.fullscreen")}
                         variant="scrim"
-                        size={wide() ? "md" : "sm"}
+                        size="md"
                         onPress={() => {
                           showControls();
                           showQueue.set(false);
@@ -621,13 +619,11 @@ export function MusicPlayerPage() {
                           paused={paused()}
                           canPrev={canPrev()}
                           canNext={canNext()}
-                          canSeek={!seekDisabled()}
                           disabled={controlsDisabled()}
                           compact={false}
                           onPrev={previous}
                           onNext={next}
                           onToggle={togglePlay}
-                          onSeekBy={seekBy}
                           warm={ambient()}
                         />
                       </View>
@@ -656,13 +652,15 @@ export function MusicPlayerPage() {
                         paused={paused()}
                         canPrev={canPrev()}
                         canNext={canNext()}
-                        canSeek={!seekDisabled()}
                         disabled={controlsDisabled()}
                         compact
                         onPrev={previous}
                         onNext={next}
                         onToggle={togglePlay}
-                        onSeekBy={seekBy}
+                        onPlaylist={() => {
+                          showControls();
+                          showQueue.set(true);
+                        }}
                         warm={ambient()}
                       />
                     </View>
@@ -705,13 +703,11 @@ export function MusicPlayerPage() {
                         paused={paused()}
                         canPrev={canPrev()}
                         canNext={canNext()}
-                        canSeek={!seekDisabled()}
                         disabled={controlsDisabled()}
                         compact={!wide()}
                         onPrev={previous}
                         onNext={next}
                         onToggle={togglePlay}
-                        onSeekBy={seekBy}
                         warm={ambient()}
                       />
                     </View>

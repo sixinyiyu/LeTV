@@ -24,6 +24,7 @@ export interface AppImageProps {
   style?: ImageProps["style"];
   accessibilityLabel?: string;
   fadeDuration?: number;
+  onError?: () => void;
 }
 
 export function AppImage(props: AppImageProps) {
@@ -54,6 +55,9 @@ export function AppImage(props: AppImageProps) {
       if (loaded) URL.revokeObjectURL(loaded.url);
     };
   });
+  effect(() => {
+    if (referer() !== null && remote.error() !== undefined) props.onError?.();
+  });
 
   const image = (src: string) => (
     <Image
@@ -62,6 +66,7 @@ export function AppImage(props: AppImageProps) {
       class={props.class}
       accessibilityLabel={props.accessibilityLabel}
       fadeDuration={props.fadeDuration}
+      onError={props.onError}
     />
   );
 

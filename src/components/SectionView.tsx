@@ -5,6 +5,7 @@ import type { Fact, LiveChannel, Media, MusicItem, Person, Section, Tile } from 
 import { t } from "../core/i18n";
 import { sectionShowsSeeAll } from "../core/plugins/section-content";
 import { AppImage } from "./AppImage";
+import { ChannelLogo } from "./ChannelLogo";
 import { MediaPoster, mediaMeta, posterSize } from "./MediaPoster";
 import { POSTER_GRID_GAP, posterGridMetrics } from "./poster-grid-layout";
 import {
@@ -520,20 +521,9 @@ function MusicGrid(props: {
 }
 
 function LiveCard(props: { channel: LiveChannel; onPress?: () => void }) {
-  const initials = () => Array.from(props.channel.name.trim()).slice(0, 2).join("") || "?";
-  const logo = () => props.channel.logo?.trim() || null;
   const body = (
     <View class="flex-row items-center gap-3 rounded-(--radius) bg-secondary p-3">
-      <View class="size-11 overflow-hidden items-center justify-center rounded-[10px] bg-primary/15">
-        <If
-          when={logo()}
-          else={<Text class="text-[11px] font-bold text-primary">{initials()}</Text>}
-        >
-          {(src) => (
-            <AppImage src={src()} style={{ objectFit: "cover" }} class="w-full h-full" accessibilityLabel={props.channel.name} />
-          )}
-        </If>
-      </View>
+      <ChannelLogo name={props.channel.name} logo={props.channel.logo} size="md" />
       <View class="min-w-0 flex-1 flex-col">
         <Text class="text-[14px] font-semibold text-foreground line-clamp-1">{props.channel.name}</Text>
         <If when={props.channel.group ?? null}>

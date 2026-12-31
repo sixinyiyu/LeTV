@@ -6,7 +6,7 @@ import { computed, effect, List, lifecycle, resource, signal, Text, View } from 
 import { Input } from "nsh/base";
 import type { PlayMedia } from "tv-player";
 import type { LiveChannel, LivePlaylist } from "tv-native";
-import { AppImage } from "../../components/AppImage";
+import { ChannelLogo } from "../../components/ChannelLogo";
 import { NativePlayer } from "../../components/NativePlayer";
 import {
   Button,
@@ -45,8 +45,6 @@ function ChannelRow(props: {
   active: boolean;
   onPress: () => void;
 }) {
-  const logo = () => props.channel.logo?.trim() || null;
-  const initials = () => Array.from(props.channel.name.trim()).slice(0, 2).join("") || "?";
   return (
     <Pressable
       onPress={props.onPress}
@@ -61,26 +59,12 @@ function ChannelRow(props: {
             </Text>
           )}
         </If>
-        <View
-          class={`size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg ${
-            logo()
-              ? props.active
-                ? "bg-primary/15 ring-1 ring-primary/40"
-                : "bg-secondary"
-              : `bg-primary/15 ${props.active ? "ring-1 ring-primary/40" : ""}`
-          }`}
-        >
-          <If
-            when={logo()}
-            else={
-              <Text class="text-[10px] font-bold text-primary">
-                {initials()}
-              </Text>
-            }
-          >
-            {(src) => <AppImage src={src()} style={{ objectFit: "cover" }} class="size-8" />}
-          </If>
-        </View>
+        <ChannelLogo
+          name={props.channel.name}
+          logo={props.channel.logo}
+          size="sm"
+          active={props.active}
+        />
         <View class="min-w-0 flex-1 flex-col">
           <Text
             class={`text-[15px] ${props.active ? "font-bold text-highlight" : "font-medium text-foreground"} line-clamp-1`}

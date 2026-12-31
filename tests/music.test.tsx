@@ -130,16 +130,11 @@ test("a music plugin can be installed, added as a source and played with lyrics"
   await app.press("role:button[播放器主题：静谧深黑]");
   await app.waitFor("播放器主题：极夜暖金");
 
-  await app.press("role:button[全屏]");
-  await app.waitFor("退出全屏");
-  expect(app.shows("故事的小黄花")).toBe(true);
-  await app.wait(3100);
-  expect(app.shows("退出全屏")).toBe(false);
-  expect(app.shows("标准")).toBe(false);
-  await app.press("role:button[显示或隐藏播放控制]");
-  await app.waitFor("退出全屏");
-  await app.press("role:button[退出全屏] >> nth=0");
-  await app.waitFor("正在播放");
+  // The phone layout keeps playback controls compact: no fullscreen entry and no ±10s buttons.
+  expect(app.shows("全屏")).toBe(false);
+  expect(app.shows("播放列表")).toBe(true);
+  expect(app.shows("−10秒")).toBe(false);
+  expect(app.shows("+10秒")).toBe(false);
 
   await app.press("role:button[标准]");
   await app.waitFor("高品质");

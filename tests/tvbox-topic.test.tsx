@@ -75,6 +75,35 @@ test("TVBox import keeps lives in the topic and loads the playlist lazily", asyn
   expect(app.shows("CCTV-1")).toBe(true);
 });
 
+test("live page on a phone offers fullscreen and logo fallback", async () => {
+  const network = {
+    [`GET ${LIVE_URL}`]: {
+      headers: { "content-type": "text/plain; charset=utf-8" },
+      body: '#EXTM3U\n#EXTINF:-1 group-title="央视",CCTV-1\nhttp://stream.example.com/cctv1.m3u8\n',
+    },
+  };
+  const app = await open("../App.tsx", {
+    locale: "zh-CN",
+    network,
+    width: 390,
+    height: 844,
+    storage: {
+      "letv.live-sources.v1": JSON.stringify([
+        { id: "live-demo", pluginId: "live_m3u", name: "演示直播", config: { url: LIVE_URL }, addedAt: 1 },
+      ]),
+    },
+  });
+  await app.waitFor("首页");
+  await app.press("role:tab[直播]");
+  await app.waitFor("CCTV-1");
+  expect(app.shows("CC")).toBe(true);
+  expect(app.shows("全屏")).toBe(true);
+  await app.press("role:button[全屏]");
+  await app.waitFor("退出全屏");
+  await app.press("role:button[退出全屏]");
+  await app.waitFor("全屏");
+});
+
 test("TVBox topic without lives hides the live channel", async () => {
   const configUrl = "https://tvbox.example.com/sites-only.json";
   const network = {
