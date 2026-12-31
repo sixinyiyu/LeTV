@@ -17,10 +17,11 @@ import {
 } from "./prefs";
 import {
   clearMusicPlayback,
+  musicEffectiveItem,
   nextMusicIndex,
   previousMusicIndex,
+  replaceMusicQueueItem,
   selectMusicIndex,
-  startMusicPlayback,
   musicSession,
   type MusicPlayItem,
   type MusicSession,
@@ -71,9 +72,10 @@ export function musicCurrentItem(): MusicPlayItem | null {
 export function musicPlaybackKey(): string | null {
   const current = musicSession();
   const currentItem = musicCurrentItem();
-  return current && currentItem
-    ? `${currentItem.sourceId}:${current.index}:${currentItem.item.id}:${musicQualityPref()}:${musicReplayNonce()}`
-    : null;
+  if (!current || !currentItem) return null;
+  const effective = musicEffectiveItem(currentItem);
+  const fallback = currentItem.fallbacks?.length ? currentItem.fallbackIndex ?? 0 : -1;
+  return `${effective.sourceId}:${current.index}:${currentItem.item.id}:${fallback}:${musicQualityPref()}:${musicReplayNonce()}`;
 }
 
 export const musicActivePlayback = computed(() => {
@@ -138,17 +140,40 @@ export function musicSwitchTo(index: number): void {
   musicDuration.set(0);
 }
 
+function resetMusicSourceState(): void {
+  musicPendingSeek.set(null);
+  musicPendingPaused.set(null);
+  musicPaused.set(false);
+  musicError.set(null);
+  musicLoadedKey.set(null);
+  musicFallbackAttempted.set(null);
+  musicCurrentTime.set(0);
+  musicDuration.set(0);
+}
+
 /**
  * A catalog track carries its own direct URL and normally never needs a music source. If that
  * URL fails (an expired/blocked CDN link, a redirect the player cannot follow), match the track
- * against the configured music sources and switch the queue to the matched tracks, just like
- * video playback falls back to source matching.
+ * against the configured music sources. The matches stay alternative playback sources of this
+ * queue entry instead of replacing the current playlist.
  */
-export async function tryFetchMusicSources(): Promise<void> {
+export async function tryFetchMusicSources(failure?: string): Promise<void> {
   const current = musicSession();
   const currentItem = musicCurrentItem();
   if (!current || !currentItem || musicFallbackBusy()) return;
   if (!directMusicMedia(currentItem.item)) return;
+  const fallbacks = currentItem.fallbacks;
+  if (fallbacks && fallbacks.length > 0) {
+    const active = Math.min(Math.max(0, currentItem.fallbackIndex ?? 0), fallbacks.length - 1);
+    const next = active + 1;
+    if (next < fallbacks.length) {
+      replaceMusicQueueItem(current.index, (item) => ({ ...item, fallbackIndex: next }));
+      resetMusicSourceState();
+      return;
+    }
+    musicError.set(failure ?? t("common.failed"));
+    return;
+  }
   const key = `${currentItem.sourceId}:${currentItem.item.id}`;
   if (musicFallbackAttempted() === key) return;
   musicFallbackAttempted.set(key);
@@ -175,20 +200,14 @@ export async function tryFetchMusicSources(): Promise<void> {
     // Matched music sources often return search items without artwork; keep the cover the user
     // already saw on the catalog/list page so the player does not lose it after falling back.
     const fallbackArtwork = currentItem.item.artwork ?? null;
-    const queue: MusicPlayItem[] = candidates.map((candidate) => ({
+    const matched: MusicPlayItem[] = candidates.map((candidate) => ({
       sourceId: candidate.sourceId,
       pluginId: candidate.pluginId,
       sourceName: candidate.sourceName,
       item: fallbackArtwork ? { ...candidate.item, artwork: fallbackArtwork } : candidate.item,
     }));
-    musicPendingSeek.set(null);
-    musicPendingPaused.set(null);
-    musicPaused.set(false);
-    musicLoadedKey.set(null);
-    musicCurrentTime.set(0);
-    musicDuration.set(0);
-    musicFallbackAttempted.set(null);
-    startMusicPlayback(currentItem.item.title, queue, 0);
+    replaceMusicQueueItem(current.index, (item) => ({ ...item, fallbacks: matched, fallbackIndex: 0 }));
+    resetMusicSourceState();
   } catch (reason) {
     musicError.set(t("music.match_failed", { reason: errorMessage(reason) }));
   } finally {
@@ -293,7 +312,7 @@ export function musicHandleNativeError(message?: string, code?: string): void {
   const currentItem = musicCurrentItem();
   musicLoadedKey.set(null);
   if (currentItem && directMusicMedia(currentItem.item)) {
-    void tryFetchMusicSources();
+    void tryFetchMusicSources(message ?? code);
     return;
   }
   musicError.set(message ?? code ?? t("common.failed"));

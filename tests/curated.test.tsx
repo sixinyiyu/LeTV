@@ -319,6 +319,116 @@ test("Le优选 falls back to a configured music source when a direct music URL f
   expect(recent[0]?.item?.artwork).toBe("https://img.example.com/dancing.jpg");
 });
 
+test("Le优选 music fallback keeps the catalog playlist instead of adding matched sources to the queue", async () => {
+  const pluginSource = [
+    "// ==LeTVPlugin==",
+    "// {",
+    '//   "id": "demo-music",',
+    '//   "name": "演示音乐",',
+    '//   "version": 1,',
+    '//   "api": 2,',
+    '//   "provides": ["music"]',
+    '// }',
+    "// ==/LeTVPlugin==",
+    "export const music = {",
+    "  search(keyword) {",
+    "    if (!keyword) return { items: [], hasMore: false };",
+    "    return { items: [{ id: 'matched-track', title: keyword, artist: 'ABBA', album: 'Arrival' }], hasMore: false };",
+    "  },",
+    "  getMediaSource() { return { url: 'https://music.example.com/source.mp3', headers: {} }; },",
+    "};",
+  ].join("\n");
+  const document = {
+    schema: "letv.curated/v1",
+    name: "Le优选演示",
+    channels: [
+      {
+        id: "home",
+        title: "首页",
+        subjects: [
+          {
+            id: "classic-music",
+            title: "欧美经典音乐",
+            type: "grid",
+            columns: 4,
+            widgets: [{ id: "music-widget", widgetType: "music", itemIds: ["music-one", "music-two", "music-three"] }],
+          },
+        ],
+      },
+    ],
+    items: [
+      {
+        id: "music-one",
+        kind: "music",
+        title: "Dancing Queen",
+        artist: "ABBA",
+        album: "Arrival",
+        artwork: "https://img.example.com/dancing.jpg",
+        url: "https://music.example.com/dancing-queen.mp3",
+      },
+      {
+        id: "music-two",
+        kind: "music",
+        title: "Mamma Mia",
+        artist: "ABBA",
+        album: "Arrival",
+        artwork: "https://img.example.com/mamma.jpg",
+        url: "https://music.example.com/mamma-mia.mp3",
+      },
+      {
+        id: "music-three",
+        kind: "music",
+        title: "Fernando",
+        artist: "ABBA",
+        album: "Arrival",
+        artwork: "https://img.example.com/fernando.jpg",
+        url: "https://music.example.com/fernando.mp3",
+      },
+    ],
+  };
+  const fallbackUrl = `${CURATED_URL}?fallback-queue=1`;
+  const app = await open("../App.tsx", {
+    locale: "zh-CN",
+    storage: {
+      "letv.plugin-home-catalog.v1": '"curated"',
+      "letv.plugin-configs.v1": JSON.stringify({ curated: { url: fallbackUrl } }),
+      "letv.plugins.v1": JSON.stringify({
+        "demo-music": { source: pluginSource, installedAt: 1 },
+      }),
+      "letv.music-sources.v1": JSON.stringify(
+        Array.from({ length: 8 }, (_, index) => ({
+          id: `demo-source-${index + 1}`,
+          pluginId: "demo-music",
+          name: `演示音乐${index + 1}`,
+          config: {},
+          addedAt: 1,
+        })),
+      ),
+    },
+    network: { [`GET ${fallbackUrl}`]: { body: document } },
+    width: 1200,
+    height: 1600,
+  });
+  await app.waitFor("欧美经典音乐");
+  await app.press("Dancing Queen");
+  await app.waitFor("1 / 3");
+  expect(app.shows("Dancing Queen")).toBe(true);
+
+  await app.nativeEvent("id:music-player-native", "error", { message: "boom" });
+  await app.waitUntil(() => {
+    const native = app.nativeProps("id:music-player-native");
+    const media = (native?.props as { media?: { url?: string } } | undefined)?.media;
+    return media?.url === "https://music.example.com/source.mp3";
+  });
+  expect(app.shows("1 / 3")).toBe(true);
+  expect(app.shows("1 / 8")).toBe(false);
+
+  await app.press("role:button[播放列表]");
+  await app.waitFor("3 首");
+  expect(app.shows("Dancing Queen")).toBe(true);
+  expect(app.shows("8 首")).toBe(false);
+});
+
 test("Le优选 shows name initials for cast without avatars and live channels without logos", async () => {
   const document = {
     schema: "letv.curated/v1",

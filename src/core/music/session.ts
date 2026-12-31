@@ -11,6 +11,13 @@ export interface MusicPlayItem {
   pluginId: string;
   sourceName: string;
   item: MusicItem;
+  /**
+   * Matched source tracks tried in order when a catalog track's own direct URL fails. These are
+   * alternative playback sources for this queue entry, not additional queue entries.
+   */
+  fallbacks?: MusicPlayItem[];
+  /** Index into `fallbacks` currently used for playback (clamped when read). */
+  fallbackIndex?: number;
 }
 
 export interface MusicSession {
@@ -23,6 +30,23 @@ const sessionStore = signal<MusicSession | null>(null);
 
 /** The active music queue, or null (reactive). */
 export const musicSession = (): MusicSession | null => sessionStore();
+
+/** The source track to resolve for playback: the active fallback candidate when present, else the entry itself. */
+export function musicEffectiveItem(entry: MusicPlayItem): MusicPlayItem {
+  const candidates = entry.fallbacks;
+  if (!candidates || candidates.length === 0) return entry;
+  const index = Math.min(Math.max(0, entry.fallbackIndex ?? 0), candidates.length - 1);
+  return candidates[index];
+}
+
+/** Replaces one queue entry without changing the queue order, length or current index. */
+export function replaceMusicQueueItem(index: number, update: (item: MusicPlayItem) => MusicPlayItem): void {
+  const current = sessionStore();
+  if (!current || index < 0 || index >= current.items.length) return;
+  const items = current.items.slice();
+  items[index] = update(items[index]);
+  sessionStore.set({ ...current, items });
+}
 
 /** Starts playing `items` at `index`. */
 export function startMusicPlayback(title: string, items: MusicPlayItem[], index = 0): void {

@@ -8,7 +8,7 @@ import { listPlugins } from "../core/plugins";
 import { findMusicSource, musicMediaSource, musicPluginOf } from "../core/music";
 import { directMusicMedia } from "../core/music/direct";
 import { musicQualityPref } from "../core/music/prefs";
-import { musicSession } from "../core/music/session";
+import { musicEffectiveItem, musicSession } from "../core/music/session";
 import {
   bindMusicPlaybackBridge,
   musicActivePlayback,
@@ -31,28 +31,30 @@ export function MusicPlaybackHost() {
     const current = untracked(musicSession);
     const currentItem = untracked(musicCurrentItem);
     if (!current || !currentItem) return null;
+    const effectiveItem = musicEffectiveItem(currentItem);
     const chosenQuality = untracked(musicQualityPref);
-    const direct = directMusicMedia(currentItem.item);
+    const direct = directMusicMedia(effectiveItem.item);
     let url = direct?.url ?? "";
     let headers: Record<string, string> = direct?.headers ?? {};
     let expiresAt: number | null = direct?.expiresAt ?? null;
     if (!direct) {
       const plugins = listPlugins(uiLanguage());
-      const source = findMusicSource(currentItem.sourceId);
+      const source = findMusicSource(effectiveItem.sourceId);
       const plugin =
-        plugins.find((entry) => entry.id === currentItem.pluginId) ??
+        plugins.find((entry) => entry.id === effectiveItem.pluginId) ??
         (source ? musicPluginOf(source, uiLanguage()) : null);
       if (!plugin) throw new Error(t("music.plugin_missing"));
       const config: Record<string, string> = source?.config ?? {};
-      const resolved = await musicMediaSource(plugin, config, currentItem.item, chosenQuality, info.signal);
+      const resolved = await musicMediaSource(plugin, config, effectiveItem.item, chosenQuality, info.signal);
       url = resolved.url;
       headers = resolved.headers ?? {};
       expiresAt = resolved.expiresAt ?? null;
     }
+    const fallbackIndex = currentItem.fallbacks?.length ? currentItem.fallbackIndex ?? 0 : -1;
     const media: PlayMedia = {
       url,
       headers,
-      key: `${currentItem.sourceId}:${currentItem.item.id}:${chosenQuality}:${untracked(musicReplayNonce)}`,
+      key: `${effectiveItem.sourceId}:${effectiveItem.item.id}:${fallbackIndex}:${chosenQuality}:${untracked(musicReplayNonce)}`,
       connections: 1,
       // MusicPage re-resolves the URL on retry; the player has no expiry/renewal callback here, so
       // keep music on the plain HTTP path instead of the native renewal/transfer path.
