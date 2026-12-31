@@ -289,16 +289,12 @@
     "zh": "音乐播放界面的背景主题"
   },
   "music.theme_ambient": {
-    "en": "Cover ambience",
-    "zh": "封面氛围"
+    "en": "Polar night gold",
+    "zh": "极夜暖金"
   },
   "music.theme_dark": {
-    "en": "Dark",
-    "zh": "深色"
-  },
-  "music.theme_light": {
-    "en": "Light",
-    "zh": "浅色"
+    "en": "Silent midnight",
+    "zh": "静谧深黑"
   },
   "music.theme_button": {
     "en": "Player theme: %{theme}",

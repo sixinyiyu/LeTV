@@ -3,11 +3,11 @@ import { persisted } from "../store/persist";
 
 export type MusicQuality = "low" | "standard" | "high" | "super";
 export type MusicPlaybackMode = "sequential" | "repeat-one" | "shuffle";
-export type MusicPlayerTheme = "ambient" | "dark" | "light";
+export type MusicPlayerTheme = "ambient" | "dark";
 
 export const MUSIC_QUALITIES: readonly MusicQuality[] = ["low", "standard", "high", "super"];
 export const MUSIC_PLAYBACK_MODES: readonly MusicPlaybackMode[] = ["sequential", "repeat-one", "shuffle"];
-export const MUSIC_PLAYER_THEMES: readonly MusicPlayerTheme[] = ["ambient", "dark", "light"];
+export const MUSIC_PLAYER_THEMES: readonly MusicPlayerTheme[] = ["ambient", "dark"];
 
 export const MUSIC_ONLINE_LYRICS_STORAGE_KEY = "letv.music-online-lyrics.v1";
 export const MUSIC_QUALITY_STORAGE_KEY = "letv.music-quality.v1";

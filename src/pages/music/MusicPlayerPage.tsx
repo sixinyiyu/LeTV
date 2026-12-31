@@ -102,34 +102,21 @@ function modeIcon(mode: MusicPlaybackMode): IconName {
 }
 
 function themeLabel(theme: MusicPlayerTheme): string {
-  switch (theme) {
-    case "dark":
-      return t("music.theme_dark");
-    case "light":
-      return t("music.theme_light");
-    default:
-      return t("music.theme_ambient");
-  }
+  return theme === "dark" ? t("music.theme_dark") : t("music.theme_ambient");
 }
 
 function nextTheme(theme: MusicPlayerTheme): MusicPlayerTheme {
-  if (theme === "ambient") return "dark";
-  if (theme === "dark") return "light";
-  return "ambient";
+  return theme === "ambient" ? "dark" : "ambient";
 }
 
-function Artwork(props: { src: string | null; large?: boolean; light?: boolean }) {
+function Artwork(props: { src: string | null; large?: boolean }) {
   return (
     <View
-      class={`${props.large ? "size-[260px]" : "size-[168px]"} items-center justify-center overflow-hidden rounded-2xl ${
-        props.light ? "bg-secondary" : "bg-scrim-foreground/10"
-      }`}
+      class={`${props.large ? "size-[260px]" : "size-[168px]"} items-center justify-center overflow-hidden rounded-2xl bg-scrim-foreground/10`}
     >
       <If
         when={props.src}
-        else={
-          <Text class={`text-[64px] ${props.light ? "text-muted-foreground" : "text-scrim-foreground/25"}`}>♪</Text>
-        }
+        else={<Text class="text-[64px] text-scrim-foreground/25">♪</Text>}
       >
         {(src) => (
           <AppImage
@@ -143,22 +130,18 @@ function Artwork(props: { src: string | null; large?: boolean; light?: boolean }
   );
 }
 
-function TrackMeta(props: { title: string; artist: string; album: string; large?: boolean; light?: boolean }) {
+function TrackMeta(props: { title: string; artist: string; album: string; large?: boolean }) {
   return (
     <View class="w-full flex-col items-center gap-1 px-2">
       <Text
-        class={`${props.large ? "text-[28px]" : "text-[21px]"} font-bold ${
-          props.light ? "text-foreground" : "text-scrim-foreground"
-        } text-center line-clamp-2`}
+        class={`${props.large ? "text-[28px]" : "text-[21px]"} font-bold text-scrim-foreground text-center line-clamp-2`}
       >
         {props.title}
       </Text>
       <If when={props.artist}>
         {(artist) => (
           <Text
-            class={`${props.large ? "text-[16px]" : "text-[14px]"} ${
-              props.light ? "text-muted-foreground" : "text-scrim-foreground/65"
-            } text-center line-clamp-1`}
+            class={`${props.large ? "text-[16px]" : "text-[14px]"} text-scrim-foreground/65 text-center line-clamp-1`}
           >
             {artist()}
           </Text>
@@ -166,11 +149,7 @@ function TrackMeta(props: { title: string; artist: string; album: string; large?
       </If>
       <If when={props.album}>
         {(album) => (
-          <Text
-            class={`text-[12px] ${
-              props.light ? "text-muted-foreground" : "text-scrim-foreground/40"
-            } text-center line-clamp-1`}
-          >
+          <Text class="text-[12px] text-scrim-foreground/40 text-center line-clamp-1">
             {album()}
           </Text>
         )}
@@ -184,7 +163,7 @@ function ProgressBar(props: {
   duration: number;
   disabled?: boolean;
   onSeek: (seconds: number) => void;
-  light?: boolean;
+  warm?: boolean;
 }) {
   const max = () => (props.duration > 0 ? props.duration : 1);
   const value = () => Math.min(props.time, max());
@@ -201,20 +180,20 @@ function ProgressBar(props: {
         }}
         accessibilityLabel={t("music.progress")}
         trackClass="h-6 justify-center"
-        indicatorClass={`h-1.5 rounded-full ${props.light ? "bg-foreground/15" : "bg-scrim-foreground/25"}`}
-        rangeClass="rounded-full bg-primary"
-        thumbClass={`size-4 rounded-full ${props.light ? "bg-foreground" : "bg-scrim-foreground"}`}
+        indicatorClass="h-1.5 rounded-full bg-scrim-foreground/25"
+        rangeClass={`rounded-full ${props.warm ? "bg-warning" : "bg-primary"}`}
+        thumbClass={`size-4 rounded-full ${props.warm ? "bg-warning" : "bg-scrim-foreground"}`}
         class="w-full"
       />
       <View class="flex-row items-center justify-between">
         <Text
-          class={`text-[12px] ${props.light ? "text-muted-foreground" : "text-scrim-foreground/55"}`}
+          class="text-[12px] text-scrim-foreground/55"
           style={{ fontVariant: ["tabular-nums"] }}
         >
           {formatTime(props.time)}
         </Text>
         <Text
-          class={`text-[12px] ${props.light ? "text-muted-foreground" : "text-scrim-foreground/55"}`}
+          class="text-[12px] text-scrim-foreground/55"
           style={{ fontVariant: ["tabular-nums"] }}
         >
           {formatTime(props.duration)}
@@ -235,14 +214,14 @@ function Transport(props: {
   onNext: () => void;
   onToggle: () => void;
   onSeekBy: (seconds: number) => void;
-  light?: boolean;
+  warm?: boolean;
 }) {
   return (
     <View class="flex-row items-center justify-center gap-2">
       <IconButton
         icon="skip-back"
         label={t("music.previous")}
-        variant={props.light ? "secondary" : "scrim"}
+        variant="scrim"
         size={props.compact ? "sm" : "md"}
         disabled={props.disabled || !props.canPrev}
         onPress={props.onPrev}
@@ -261,7 +240,11 @@ function Transport(props: {
         size={props.compact ? "md" : "lg"}
         tone="on-primary"
         disabled={props.disabled}
-        class="bg-primary hover:bg-primary/90 active:bg-primary/80"
+        class={
+          props.warm
+            ? "bg-warning hover:bg-warning/90 active:bg-warning/80"
+            : "bg-primary hover:bg-primary/90 active:bg-primary/80"
+        }
         onPress={props.onToggle}
       />
       <Button
@@ -274,7 +257,7 @@ function Transport(props: {
       <IconButton
         icon="skip-forward"
         label={t("music.next")}
-        variant={props.light ? "secondary" : "scrim"}
+        variant="scrim"
         size={props.compact ? "sm" : "md"}
         disabled={props.disabled || !props.canNext}
         onPress={props.onNext}
@@ -291,7 +274,6 @@ export function MusicPlayerPage() {
   const mode = () => musicPlaybackModePref();
   const theme = () => musicPlayerThemePref();
   const ambient = () => theme() === "ambient";
-  const light = () => theme() === "light";
   const onlineLyrics = () => onlineLyricsPref();
 
   const immersive = signal(false);
@@ -440,7 +422,7 @@ export function MusicPlayerPage() {
     >
       <View
         testID="music-player"
-        class={`flex-1 flex-col overflow-hidden ${light() ? "bg-background" : "bg-player"}`}
+        class="flex-1 flex-col overflow-hidden bg-player"
         onMouseEnter={() => showControls()}
         onMouseMove={() => showControls()}
         onKeyDown={handleKeyDown}
@@ -450,31 +432,15 @@ export function MusicPlayerPage() {
           class="flex-1 flex-col"
           onPress={toggleControls}
         >
-        {/* Ambient theme: a full-bleed blurred cover gives each track its own color. */}
-        <If when={ambient() ? artwork() : null}>
-          {(src) => (
-            <View class="absolute inset-0 overflow-hidden" style={{ pointerEvents: "none" }}>
-              <AppImage
-                src={src()}
-                class="absolute inset-0"
-                style={{
-                  width: "100%",
-                  height: "100%",
-                  objectFit: "cover",
-                  filter: immersive() ? "blur(72px) saturate(1.35) brightness(0.62)" : "blur(56px) saturate(1.3) brightness(0.7)",
-                  opacity: immersive() ? 0.62 : 0.42,
-                }}
-              />
-            </View>
-          )}
-        </If>
+        {/* Polar-night-gold theme: deep midnight base with warm amber light pools. */}
         <If when={ambient()}>
           <>
+            <View class="absolute inset-0" style={{ backgroundColor: "#070910", pointerEvents: "none" }} />
             <View
               class="absolute inset-0"
               style={{
                 backgroundImage:
-                  "linear-gradient(180deg, rgba(0,0,0,0.52) 0%, rgba(0,0,0,0.26) 40%, rgba(0,0,0,0.88) 100%)",
+                  "radial-gradient(ellipse at 16% 16%, rgba(255,196,90,0.30) 0%, rgba(255,196,90,0.10) 32%, rgba(7,9,16,0) 68%)",
                 pointerEvents: "none",
               }}
             />
@@ -482,7 +448,23 @@ export function MusicPlayerPage() {
               class="absolute inset-0"
               style={{
                 backgroundImage:
-                  "linear-gradient(90deg, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.06) 55%, rgba(0,0,0,0.42) 100%)",
+                  "radial-gradient(ellipse at 86% 80%, rgba(214,124,62,0.26) 0%, rgba(160,90,48,0.08) 38%, rgba(7,9,16,0) 72%)",
+                pointerEvents: "none",
+              }}
+            />
+            <View
+              class="absolute inset-0"
+              style={{
+                backgroundImage:
+                  "radial-gradient(ellipse at 76% 8%, rgba(54,72,124,0.24) 0%, rgba(7,9,16,0) 58%)",
+                pointerEvents: "none",
+              }}
+            />
+            <View
+              class="absolute inset-0"
+              style={{
+                backgroundImage:
+                  "linear-gradient(180deg, rgba(4,5,9,0.34) 0%, rgba(4,5,9,0.10) 38%, rgba(4,5,9,0.78) 100%)",
                 pointerEvents: "none",
               }}
             />
@@ -508,7 +490,7 @@ export function MusicPlayerPage() {
                     <IconButton
                       icon={immersive() ? "fullscreen-exit" : "back"}
                       label={immersive() ? t("music.exit_fullscreen") : t("common.back")}
-                      variant={light() ? "secondary" : "scrim"}
+                      variant="scrim"
                       size={wide() ? "md" : "sm"}
                       onPress={() => {
                         if (immersive()) immersive.set(false);
@@ -517,20 +499,14 @@ export function MusicPlayerPage() {
                     />
                     <View class="min-w-0 flex-1 flex-col">
                       <If when={immersive()}>
-                        <Text
-                          class={`text-[15px] font-semibold line-clamp-1 ${
-                            light() ? "text-foreground" : "text-scrim-foreground/85"
-                          }`}
-                        >
+                        <Text class="text-[15px] font-semibold text-scrim-foreground/85 line-clamp-1">
                           {title()}
                           {artist() ? ` · ${artist()}` : ""}
                         </Text>
                       </If>
                       <If when={!immersive()}>
                         <Text
-                          class={`${wide() ? "text-[20px]" : "text-[17px]"} font-bold ${
-                            light() ? "text-foreground" : "text-scrim-foreground"
-                          } line-clamp-1`}
+                          class={`${wide() ? "text-[20px]" : "text-[17px]"} font-bold text-scrim-foreground line-clamp-1`}
                         >
                           {t("music.now_playing")}
                         </Text>
@@ -541,14 +517,14 @@ export function MusicPlayerPage() {
                     <IconButton
                       icon="sun"
                       label={t("music.theme_button", { theme: themeLabel(theme()) })}
-                      variant={light() ? "secondary" : "scrim"}
+                      variant="scrim"
                       size={wide() ? "md" : "sm"}
                       onPress={cycleTheme}
                     />
                     <IconButton
                       icon="list"
                       label={t("music.playlist")}
-                      variant={light() ? "secondary" : "scrim"}
+                      variant="scrim"
                       size={wide() ? "md" : "sm"}
                       onPress={() => {
                         showControls();
@@ -559,7 +535,7 @@ export function MusicPlayerPage() {
                       <IconButton
                         icon="fullscreen"
                         label={t("music.fullscreen")}
-                        variant={light() ? "secondary" : "scrim"}
+                        variant="scrim"
                         size={wide() ? "md" : "sm"}
                         onPress={() => {
                           showControls();
@@ -581,8 +557,8 @@ export function MusicPlayerPage() {
                 >
                   <If when={wide()}>
                     <View class="w-[38%] max-w-[440px] min-w-[320px] flex-col items-center justify-center gap-5">
-                      <Artwork src={artwork()} large light={light()} />
-                      <TrackMeta title={title()} artist={artist()} album={album()} large light={light()} />
+                      <Artwork src={artwork()} large />
+                      <TrackMeta title={title()} artist={artist()} album={album()} large />
                     </View>
                     <View class="min-h-0 flex-1 flex-col py-1">
                       <MusicLyricsPanel
@@ -591,14 +567,14 @@ export function MusicPlayerPage() {
                         origin={activeLyrics()?.origin ?? null}
                         time={currentTime()}
                         onSeek={seekTo}
-                        light={light()}
+                        warm={ambient()}
                       />
                     </View>
                   </If>
                   <If when={!wide()}>
                     <View class="w-full flex-col items-center gap-2 pt-1">
-                      <Artwork src={artwork()} light={light()} />
-                      <TrackMeta title={title()} artist={artist()} album={album()} light={light()} />
+                      <Artwork src={artwork()} />
+                      <TrackMeta title={title()} artist={artist()} album={album()} />
                     </View>
                     <View class="min-h-0 w-full flex-1">
                       <MusicLyricsPanel
@@ -607,7 +583,7 @@ export function MusicPlayerPage() {
                         origin={activeLyrics()?.origin ?? null}
                         time={currentTime()}
                         onSeek={seekTo}
-                        light={light()}
+                        warm={ambient()}
                       />
                     </View>
                   </If>
@@ -620,7 +596,7 @@ export function MusicPlayerPage() {
                     duration={duration()}
                     disabled={controlsDisabled()}
                     onSeek={seekTo}
-                    light={light()}
+                    warm={ambient()}
                   />
                   <If when={wide()}>
                     <View class="flex-row items-center justify-between gap-3 pt-2">
@@ -652,7 +628,7 @@ export function MusicPlayerPage() {
                           onNext={next}
                           onToggle={togglePlay}
                           onSeekBy={seekBy}
-                          light={light()}
+                          warm={ambient()}
                         />
                       </View>
                       <View class="w-[220px]" />
@@ -687,7 +663,7 @@ export function MusicPlayerPage() {
                         onNext={next}
                         onToggle={togglePlay}
                         onSeekBy={seekBy}
-                        light={light()}
+                        warm={ambient()}
                       />
                     </View>
                   </If>
@@ -704,14 +680,14 @@ export function MusicPlayerPage() {
                       lyrics={parsedLyrics()}
                       time={currentTime()}
                       compact={!wide()}
-                      light={light()}
+                      warm={ambient()}
                     />
                   </If>
                   <If when={!lyrics.loading() && !hasSyncedLyrics()}>
                     <View class="flex-1 items-center justify-center px-8">
                       <View class="flex-col items-center gap-5">
-                        <Artwork src={artwork()} large light={light()} />
-                        <TrackMeta title={title()} artist={artist()} album={album()} large light={light()} />
+                        <Artwork src={artwork()} large />
+                        <TrackMeta title={title()} artist={artist()} album={album()} large />
                       </View>
                     </View>
                   </If>
@@ -722,7 +698,7 @@ export function MusicPlayerPage() {
                       duration={duration()}
                       disabled={controlsDisabled()}
                       onSeek={seekTo}
-                      light={light()}
+                      warm={ambient()}
                     />
                     <View class="pt-2">
                       <Transport
@@ -736,7 +712,7 @@ export function MusicPlayerPage() {
                         onNext={next}
                         onToggle={togglePlay}
                         onSeekBy={seekBy}
-                        light={light()}
+                        warm={ambient()}
                       />
                     </View>
                     </View>

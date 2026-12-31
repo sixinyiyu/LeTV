@@ -49,7 +49,6 @@ const languages = (): readonly { id: LanguagePref; label: string }[] => [
 const musicThemes = (): readonly { id: MusicPlayerTheme; label: string }[] => [
   { id: "ambient", label: t("music.theme_ambient") },
   { id: "dark", label: t("music.theme_dark") },
-  { id: "light", label: t("music.theme_light") },
 ];
 
 function ChoiceButtons<T extends string>(props: {

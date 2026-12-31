@@ -121,16 +121,14 @@ test("a music plugin can be installed, added as a source and played with lyrics"
   await app.waitFor("正在播放");
   expect(app.shows("标准")).toBe(true);
 
-  // The player theme cycles between cover ambience, dark and light and keeps playing.
-  expect(app.shows("播放器主题：封面氛围")).toBe(true);
-  await app.press("role:button[播放器主题：封面氛围]");
-  await app.waitFor("播放器主题：深色");
-  await app.press("role:button[播放器主题：深色]");
-  await app.waitFor("播放器主题：浅色");
+  // The player theme toggles between polar-night gold and silent midnight and keeps playing.
+  expect(app.shows("播放器主题：极夜暖金")).toBe(true);
+  await app.press("role:button[播放器主题：极夜暖金]");
+  await app.waitFor("播放器主题：静谧深黑");
   expect(app.shows("故事的小黄花")).toBe(true);
   expect(app.shows("标准")).toBe(true);
-  await app.press("role:button[播放器主题：浅色]");
-  await app.waitFor("播放器主题：封面氛围");
+  await app.press("role:button[播放器主题：静谧深黑]");
+  await app.waitFor("播放器主题：极夜暖金");
 
   await app.press("role:button[全屏]");
   await app.waitFor("退出全屏");
