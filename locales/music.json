@@ -300,6 +300,14 @@
     "en": "Player theme: %{theme}",
     "zh": "播放器主题：%{theme}"
   },
+  "music.theme_ambient_hint": {
+    "en": "Midnight blue with warm amber glow",
+    "zh": "深蓝黑底色，暖金色光晕与控件"
+  },
+  "music.theme_dark_hint": {
+    "en": "Pure black with white lyrics and green controls",
+    "zh": "纯黑背景，白色歌词与绿色控件"
+  },
   "music.online_lyrics": {
     "en": "Online lyrics fallback",
     "zh": "在线歌词兜底"

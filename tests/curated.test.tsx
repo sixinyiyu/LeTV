@@ -122,7 +122,8 @@ test("Le优选 renders a music subject and plays a track through the audio playe
   expect(app.shows("不应出现在音乐专题")).toBe(false);
 
   await app.press("Dancing Queen");
-  await app.waitFor("正在播放");
+  await app.waitFor("1 / 2");
+  expect(app.shows("正在播放")).toBe(false);
   expect(app.shows("Dancing Queen")).toBe(true);
   expect(app.shows("ABBA")).toBe(true);
   expect(app.shows("Arrival")).toBe(true);

@@ -102,6 +102,27 @@ export function PlayerPage() {
 
   const compact = () => formFactor() === "phone";
   const tv = () => formFactor() === "tv";
+  const episodeNames = () => {
+    const current = session();
+    const names = current ? current.items.map((entry) => entry.episodeName).filter(Boolean) : [];
+    return Array.from(new Set(names));
+  };
+  const episodePosition = () => {
+    const names = episodeNames();
+    if (names.length <= 1) return null;
+    const currentName = item()?.episodeName ?? "";
+    const index = Math.max(0, names.indexOf(currentName));
+    const numbered = /^第\s*(\d+)\s*集$/.exec(currentName);
+    return numbered ? `第 ${numbered[1]} 集 / 共 ${names.length} 集` : `${index + 1} / ${names.length}`;
+  };
+  const primaryTitle = () => episodePosition() ?? session()?.title ?? "";
+  const secondaryTitle = () => {
+    const current = session();
+    const series = current?.title ?? "";
+    const episode = item()?.episodeName ?? "";
+    if (episodePosition()) return [series, episode && episode !== series ? episode : ""].filter(Boolean).join(" · ");
+    return episode && episode !== series ? episode : "";
+  };
   const meta = () => {
     const media = session()?.media;
     if (!media) return "";
@@ -527,13 +548,20 @@ export function PlayerPage() {
                   style={{ backgroundImage: "linear-gradient(180deg, rgba(0,0,0,0.86) 0%, rgba(0,0,0,0) 100%)", pointerEvents: "none" }}
                 />
                 <View class={`absolute inset-x-0 top-0 flex-row items-center gap-3 ${compact() ? "px-4 pt-3" : "px-6 pt-4"}`}>
-                  <IconButton icon="back" label={t("common.back")} variant="scrim" size={compact() ? "sm" : "md"} onPress={leave} />
+                  <IconButton
+                    icon="back"
+                    label={t("common.back")}
+                    variant="ghost"
+                    tone="on-scrim"
+                    size={compact() ? "sm" : "md"}
+                    onPress={leave}
+                  />
                   <View class="min-w-0 flex-1 flex-col gap-0.5">
                     <Text class={`${compact() ? "text-[16px]" : "text-[20px]"} font-bold text-foreground line-clamp-1`}>
-                      {session()?.title ?? ""}
+                      {primaryTitle()}
                     </Text>
                     <View class="flex-row items-center gap-2">
-                      <If when={item()?.episodeName ?? null}>
+                      <If when={secondaryTitle() || null}>
                         {(name) => <Text class="text-[12px] text-muted-foreground line-clamp-1">{name()}</Text>}
                       </If>
                       <If when={meta() || null}>
@@ -541,7 +569,14 @@ export function PlayerPage() {
                       </If>
                     </View>
                   </View>
-                  <IconButton icon="list" label={t("playback.playlist")} variant="scrim" size={compact() ? "sm" : "md"} onPress={() => showPlaylist.set(true)} />
+                  <IconButton
+                    icon="list"
+                    label={t("playback.playlist")}
+                    variant="scrim"
+                    tone="on-scrim"
+                    size={compact() ? "sm" : "md"}
+                    onPress={() => showPlaylist.set(true)}
+                  />
                 </View>
 
                 {/* bottom controls */}
@@ -636,11 +671,11 @@ export function PlayerPage() {
                       <IconButton
                         icon={paused() ? "play" : "pause"}
                         label={paused() ? t("playback.resume") : t("playback.pause")}
-                        variant="glass"
+                        variant={paused() ? "scrim" : "glass"}
                         size="lg"
-                        tone="on-primary"
+                        tone={paused() ? "on-scrim" : "on-primary"}
                         disabled={controlsDisabled()}
-                        class="bg-primary hover:bg-primary/90 active:bg-primary/80"
+                        class={paused() ? "border-primary/70" : "bg-primary hover:bg-primary/90 active:bg-primary/80"}
                         onPress={togglePause}
                       />
                       <Button label="+10s" size="sm" variant="secondary" disabled={seekDisabled()} onPress={() => seekBy(10)} />

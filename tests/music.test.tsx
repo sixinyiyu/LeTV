@@ -121,13 +121,18 @@ test("a music plugin can be installed, added as a source and played with lyrics"
   await app.waitFor("正在播放");
   expect(app.shows("标准")).toBe(true);
 
-  // The player theme toggles between polar-night gold and silent midnight and keeps playing.
+  // The player theme opens a two-card chooser, applies the pick, and keeps playing.
   expect(app.shows("播放器主题：极夜暖金")).toBe(true);
   await app.press("role:button[播放器主题：极夜暖金]");
+  await app.waitFor("深蓝黑底色，暖金色光晕与控件");
+  expect(app.shows("纯黑背景，白色歌词与绿色控件")).toBe(true);
+  await app.press("role:button[静谧深黑]");
   await app.waitFor("播放器主题：静谧深黑");
   expect(app.shows("故事的小黄花")).toBe(true);
   expect(app.shows("标准")).toBe(true);
   await app.press("role:button[播放器主题：静谧深黑]");
+  await app.waitFor("纯黑背景，白色歌词与绿色控件");
+  await app.press("role:button[极夜暖金]");
   await app.waitFor("播放器主题：极夜暖金");
 
   // The phone layout keeps playback controls compact: no fullscreen entry and no ±10s buttons.

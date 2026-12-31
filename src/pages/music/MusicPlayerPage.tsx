@@ -104,10 +104,6 @@ function themeLabel(theme: MusicPlayerTheme): string {
   return theme === "dark" ? t("music.theme_dark") : t("music.theme_ambient");
 }
 
-function nextTheme(theme: MusicPlayerTheme): MusicPlayerTheme {
-  return theme === "ambient" ? "dark" : "ambient";
-}
-
 function Artwork(props: { src: string | null; large?: boolean }) {
   return (
     <View
@@ -202,6 +198,45 @@ function ProgressBar(props: {
   );
 }
 
+function ThemeOption(props: {
+  value: MusicPlayerTheme;
+  selected: boolean;
+  preview: string;
+  name: string;
+  hint: string;
+  onSelect: (value: MusicPlayerTheme) => void;
+}) {
+  return (
+    <Pressable
+      accessibilityLabel={props.name}
+      class={`flex-row items-center gap-3 rounded-2xl border p-3 ${
+        props.selected ? "border-primary bg-primary/10" : "border-border bg-background"
+      }`}
+      onPress={() => props.onSelect(props.value)}
+    >
+      <View
+        class="h-16 w-24 flex-col justify-end gap-1 overflow-hidden rounded-xl border border-foreground/10 p-2"
+        style={{ backgroundImage: props.preview }}
+      >
+        <View
+          class="h-1.5 w-10 rounded-full"
+          style={{ backgroundColor: props.value === "dark" ? "#26e27a" : "#ffc45a" }}
+        />
+        <View class="h-1 w-14 rounded-full bg-white/35" />
+      </View>
+      <View class="min-w-0 flex-1 flex-col gap-0.5">
+        <Text class="text-[15px] font-bold text-foreground">{props.name}</Text>
+        <Text class="text-[12px] text-muted-foreground line-clamp-2">{props.hint}</Text>
+      </View>
+      <If when={props.selected}>
+        <View class="size-6 items-center justify-center rounded-full bg-primary">
+          <Text class="text-[13px] font-bold text-primary-foreground">✓</Text>
+        </View>
+      </If>
+    </Pressable>
+  );
+}
+
 function Transport(props: {
   paused: boolean;
   canPrev: boolean;
@@ -227,14 +262,18 @@ function Transport(props: {
       <IconButton
         icon={props.paused ? "play" : "pause"}
         label={props.paused ? t("music.play") : t("music.pause")}
-        variant="glass"
+        variant={props.paused ? "scrim" : "glass"}
         size={props.compact ? "md" : "lg"}
-        tone="on-primary"
+        tone={props.paused ? "on-scrim" : "on-primary"}
         disabled={props.disabled}
         class={
-          props.warm
-            ? "bg-warning hover:bg-warning/90 active:bg-warning/80"
-            : "bg-primary hover:bg-primary/90 active:bg-primary/80"
+          props.paused
+            ? props.warm
+              ? "border-warning/70"
+              : "border-primary/70"
+            : props.warm
+              ? "bg-warning hover:bg-warning/90 active:bg-warning/80"
+              : "bg-primary hover:bg-primary/90 active:bg-primary/80"
         }
         onPress={props.onToggle}
       />
@@ -275,6 +314,7 @@ export function MusicPlayerPage() {
 
   const immersive = signal(false);
   const showQueue = signal(false);
+  const showTheme = signal(false);
   const controlsVisible = signal(true);
   let controlsTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -321,7 +361,7 @@ export function MusicPlayerPage() {
   };
   /** Controls stay pinned while the music is not actively playing or the user is interacting with a panel. */
   const controlsPinned = () =>
-    !session() || !musicLoaded() || paused() || fallbackBusy() || playbackLoading() || playbackError() !== null || showQueue();
+    !session() || !musicLoaded() || paused() || fallbackBusy() || playbackLoading() || playbackError() !== null || showQueue() || showTheme();
   const controlsShown = () => controlsVisible() || controlsPinned();
   const clearControlsTimer = () => {
     if (controlsTimer !== null) {
@@ -390,10 +430,25 @@ export function MusicPlayerPage() {
     showControls();
     musicCycleMode();
   };
-  const cycleTheme = () => {
+  const openTheme = () => {
     showControls();
-    setMusicPlayerThemePref(nextTheme(theme()));
+    showQueue.set(false);
+    showTheme.set(true);
   };
+  const chooseTheme = (next: MusicPlayerTheme) => {
+    setMusicPlayerThemePref(next);
+    showTheme.set(false);
+  };
+  const queuePosition = () => {
+    const current = session();
+    return current && current.items.length > 1 ? `${current.index + 1} / ${current.items.length}` : null;
+  };
+  const themeHint = (value: MusicPlayerTheme) =>
+    value === "dark" ? t("music.theme_dark_hint") : t("music.theme_ambient_hint");
+  const themePreview = (value: MusicPlayerTheme) =>
+    value === "dark"
+      ? "linear-gradient(135deg, #000000 0%, #12151a 100%)"
+      : "linear-gradient(135deg, #ffc45a 0%, #d67c3e 46%, #1a2338 100%)";
 
   const title = () => item()?.item.title ?? session()?.title ?? "";
   const artist = () => item()?.item.artist ?? "";
@@ -404,10 +459,14 @@ export function MusicPlayerPage() {
     <Page
       title={title()}
       bar="none"
-      popOnBack={!immersive() && !showQueue()}
+      popOnBack={!immersive() && !showQueue() && !showTheme()}
       onBackPress={() => {
         if (showQueue()) {
           showQueue.set(false);
+          return;
+        }
+        if (showTheme()) {
+          showTheme.set(false);
           return;
         }
         if (immersive()) {
@@ -486,7 +545,8 @@ export function MusicPlayerPage() {
                     <IconButton
                       icon={immersive() ? "fullscreen-exit" : "back"}
                       label={immersive() ? t("music.exit_fullscreen") : t("common.back")}
-                      variant="scrim"
+                      variant="ghost"
+                      tone="on-scrim"
                       size={wide() ? "md" : "sm"}
                       onPress={() => {
                         if (immersive()) immersive.set(false);
@@ -504,27 +564,32 @@ export function MusicPlayerPage() {
                         <Text
                           class={`${wide() ? "text-[20px]" : "text-[17px]"} font-bold text-scrim-foreground line-clamp-1`}
                         >
-                          {t("music.now_playing")}
+                          {queuePosition() ?? t("music.now_playing")}
                         </Text>
                       </If>
                     </View>
                   </View>
                   <View class="flex-row items-center gap-2">
-                    <IconButton
-                      icon="sun"
-                      label={t("music.theme_button", { theme: themeLabel(theme()) })}
-                      variant="scrim"
-                      size={wide() ? "md" : "sm"}
-                      onPress={cycleTheme}
-                    />
+                    <Pressable
+                      accessibilityLabel={t("music.theme_button", { theme: themeLabel(theme()) })}
+                      class={`${wide() ? "size-11" : "size-9"} items-center justify-center rounded-full`}
+                      onPress={openTheme}
+                    >
+                      <View
+                        class="size-5 rounded-full border border-scrim-foreground/40"
+                        style={{ backgroundImage: themePreview(theme()) }}
+                      />
+                    </Pressable>
                     <If when={wide()}>
                       <IconButton
                         icon="list"
                         label={t("music.playlist")}
                         variant="scrim"
+                        tone="on-scrim"
                         size="md"
                         onPress={() => {
                           showControls();
+                          showTheme.set(false);
                           showQueue.set(true);
                         }}
                       />
@@ -534,10 +599,12 @@ export function MusicPlayerPage() {
                         icon="fullscreen"
                         label={t("music.fullscreen")}
                         variant="scrim"
+                        tone="on-scrim"
                         size="md"
                         onPress={() => {
                           showControls();
                           showQueue.set(false);
+                          showTheme.set(false);
                           immersive.set(true);
                         }}
                       />
@@ -659,6 +726,7 @@ export function MusicPlayerPage() {
                         onToggle={togglePlay}
                         onPlaylist={() => {
                           showControls();
+                          showTheme.set(false);
                           showQueue.set(true);
                         }}
                         warm={ambient()}
@@ -831,6 +899,54 @@ export function MusicPlayerPage() {
               </View>
             );
           }}
+        </If>
+
+        {/* Theme chooser: two preview cards instead of cycling on every tap. */}
+        <If when={showTheme()}>
+          <View class={`absolute inset-0 ${wide() ? "flex-row justify-end" : "flex-col justify-end"} bg-scrim`}>
+            <Pressable
+              class="flex-1"
+              onPress={() => showTheme.set(false)}
+              accessibilityLabel={t("common.close")}
+            >
+              <View class="flex-1" />
+            </Pressable>
+            <View
+              class={`bg-background ${
+                wide()
+                  ? "h-full w-[380px] border-l border-border p-5"
+                  : "w-full rounded-t-2xl border-t border-border p-5"
+              }`}
+            >
+              <View class="flex-row items-center justify-between pb-4">
+                <Text class="text-[18px] font-bold text-foreground">{t("music.theme")}</Text>
+                <IconButton
+                  icon="close"
+                  label={t("common.close")}
+                  variant="ghost"
+                  onPress={() => showTheme.set(false)}
+                />
+              </View>
+              <View class="flex-col gap-3">
+                <ThemeOption
+                  value="ambient"
+                  selected={theme() === "ambient"}
+                  preview={themePreview("ambient")}
+                  name={t("music.theme_ambient")}
+                  hint={themeHint("ambient")}
+                  onSelect={chooseTheme}
+                />
+                <ThemeOption
+                  value="dark"
+                  selected={theme() === "dark"}
+                  preview={themePreview("dark")}
+                  name={t("music.theme_dark")}
+                  hint={themeHint("dark")}
+                  onSelect={chooseTheme}
+                />
+              </View>
+            </View>
+          </View>
         </If>
         </Pressable>
       </View>
