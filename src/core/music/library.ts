@@ -5,6 +5,7 @@
 // up the configured source later without keeping search results in memory.
 import type { MusicItem } from "tv-native";
 import { persisted } from "../store/persist";
+import { isWithinRecentRetention } from "../store/retention";
 
 export const MUSIC_RECENT_STORAGE_KEY = "letv.music-recent.v1";
 export const MUSIC_PLAYLISTS_STORAGE_KEY = "letv.music-playlists.v1";
@@ -195,20 +196,38 @@ export function toMusicLibraryTrack(track: TrackSource): MusicLibraryTrack {
   };
 }
 
-/** Recent plays, most recent first (reactive). */
+/** Whether the initial recent-plays hydration has finished. */
+export function musicRecentLoaded(): boolean {
+  return recentStore.loaded();
+}
+
+/** Recent plays within the retention window, most recent first (reactive). */
 export function musicRecent(): MusicRecentEntry[] {
-  return recentStore.get();
+  const list = recentStore.get();
+  if (list.length === 0) return list;
+  const now = Date.now();
+  const fresh = list.filter((entry) => isWithinRecentRetention(entry.playedAt, now));
+  return fresh.length === list.length ? list : fresh;
 }
 
 /** Records a played track: deduped, moved to the front, capped at MUSIC_RECENT_LIMIT. */
 export function recordMusicRecent(track: TrackSource): void {
   const snapshot = toMusicLibraryTrack(track);
-  const entry: MusicRecentEntry = { ...snapshot, playedAt: Date.now() };
+  const now = Date.now();
+  const entry: MusicRecentEntry = { ...snapshot, playedAt: now };
   const key = musicTrackKey(snapshot);
   recentStore.update((list) => [
     entry,
-    ...list.filter((item) => musicTrackKey(item) !== key),
+    ...list.filter((item) => musicTrackKey(item) !== key && isWithinRecentRetention(item.playedAt, now)),
   ].slice(0, MUSIC_RECENT_LIMIT));
+}
+
+/** Drops recent plays older than the retention window and persists the cleanup. */
+export function pruneExpiredMusicRecent(now = Date.now()): void {
+  recentStore.update((list) => {
+    const next = list.filter((entry) => isWithinRecentRetention(entry.playedAt, now));
+    return next.length === list.length ? list : next;
+  });
 }
 
 /** Removes one recent-play entry by `musicTrackKey`. */

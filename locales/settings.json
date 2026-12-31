@@ -91,5 +91,49 @@
   "settings.music_sources_line": {
     "en": "%{count} music sources",
     "zh": "已配置 %{count} 个音乐源"
+  },
+  "settings.storage_cache": {
+    "en": "Storage & cache",
+    "zh": "存储与缓存"
+  },
+  "settings.content_cache": {
+    "en": "Content cache",
+    "zh": "内容缓存"
+  },
+  "settings.content_cache_hint": {
+    "en": "Home pages, catalog pages and live playlists. Watch history, favorites, playlists, sources and plugin settings are kept",
+    "zh": "首页、频道页和直播播放列表；不影响观看历史、收藏、歌单、播放源和插件配置"
+  },
+  "settings.clear_cache": {
+    "en": "Clear cache",
+    "zh": "清空缓存"
+  },
+  "settings.magnet_cache": {
+    "en": "Torrent cache",
+    "zh": "磁力播放缓存"
+  },
+  "settings.magnet_cache_hint": {
+    "en": "Disk cache used by magnet playback; old pieces are evicted automatically",
+    "zh": "磁力播放产生的磁盘缓存，超出上限自动淘汰"
+  },
+  "settings.magnet_cache_line": {
+    "en": "%{size} used of %{limit}",
+    "zh": "已占用 %{size} / 上限 %{limit}"
+  },
+  "settings.clear_magnet_cache": {
+    "en": "Clear torrent cache",
+    "zh": "清空磁力缓存"
+  },
+  "settings.cache_cleared": {
+    "en": "Cache cleared",
+    "zh": "缓存已清空"
+  },
+  "settings.magnet_cache_cleared": {
+    "en": "Torrent cache cleared",
+    "zh": "磁力缓存已清空"
+  },
+  "settings.cache_clear_failed": {
+    "en": "Could not clear the torrent cache",
+    "zh": "清空磁力缓存失败"
   }
 }

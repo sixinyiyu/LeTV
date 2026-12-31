@@ -86,6 +86,7 @@ export {
   CATALOG_PAGE_CACHE_STORAGE_KEY,
   cachedCatalogPage,
   catalogPageCacheKey,
+  clearCatalogPageCache,
   removeCatalogPageCache,
   saveCatalogPage,
   type CatalogPageCacheEntry,

@@ -1,6 +1,7 @@
 // Watch history (持久化): one entry per media, updated by the player's progress events; feeds the
 // home page's 继续观看 row and the history page.
 import { persisted } from "../store/persist";
+import { isWithinRecentRetention } from "../store/retention";
 import type { PlayItem } from "./session";
 
 export interface HistoryEntry {
@@ -68,6 +69,7 @@ function parseHistory(raw: unknown): HistoryEntry[] | null {
     if (typeof item !== "object" || item === null) continue;
     const r = item as Record<string, unknown>;
     if (typeof r.key !== "string" || typeof r.title !== "string") continue;
+    const updatedAt = typeof r.updatedAt === "number" && Number.isFinite(r.updatedAt) ? r.updatedAt : 0;
     out.push({
       key: r.key,
       pluginId: typeof r.pluginId === "string" ? r.pluginId : "",
@@ -78,7 +80,7 @@ function parseHistory(raw: unknown): HistoryEntry[] | null {
       episodeName: typeof r.episodeName === "string" ? r.episodeName : undefined,
       progress: typeof r.progress === "number" && Number.isFinite(r.progress) ? r.progress : 0,
       duration: typeof r.duration === "number" && Number.isFinite(r.duration) ? r.duration : 0,
-      updatedAt: typeof r.updatedAt === "number" && Number.isFinite(r.updatedAt) ? r.updatedAt : 0,
+      updatedAt,
       playback: parsePlayback(r.playback),
     });
   }
@@ -87,16 +89,36 @@ function parseHistory(raw: unknown): HistoryEntry[] | null {
 
 const store = persisted<HistoryEntry[]>(HISTORY_STORAGE_KEY, [], parseHistory);
 
-/** All watch-history entries, most recent first (reactive). */
+/** Whether the initial watch-history hydration has finished. */
+export function historyLoaded(): boolean {
+  return store.loaded();
+}
+
+/** All watch-history entries within the retention window, most recent first (reactive). */
 export function watchHistory(): HistoryEntry[] {
-  return store.get();
+  const list = store.get();
+  if (list.length === 0) return list;
+  const now = Date.now();
+  const fresh = list.filter((item) => isWithinRecentRetention(item.updatedAt, now));
+  return fresh.length === list.length ? list : fresh;
 }
 
 /** Adds or updates a watch-history entry for `entry.key`. */
 export function recordHistory(entry: Omit<HistoryEntry, "updatedAt"> & { updatedAt?: number }): void {
+  const now = Date.now();
   store.update((list) => {
-    const rest = list.filter((item) => item.key !== entry.key);
-    return [{ ...entry, updatedAt: entry.updatedAt ?? Date.now() }, ...rest].slice(0, MAX_ENTRIES);
+    const rest = list.filter((item) => item.key !== entry.key && isWithinRecentRetention(item.updatedAt, now));
+    const updatedAt = entry.updatedAt ?? now;
+    if (!isWithinRecentRetention(updatedAt, now)) return rest.length === list.length ? list : rest.slice(0, MAX_ENTRIES);
+    return [{ ...entry, updatedAt }, ...rest].slice(0, MAX_ENTRIES);
+  });
+}
+
+/** Drops watch-history entries older than the retention window and persists the cleanup. */
+export function pruneExpiredHistory(now = Date.now()): void {
+  store.update((list) => {
+    const next = list.filter((item) => isWithinRecentRetention(item.updatedAt, now));
+    return next.length === list.length ? list : next;
   });
 }
 
@@ -118,9 +140,10 @@ export function clearHistory(): void {
   if (store.get().length > 0) store.set([]);
 }
 
-/** The watch-history entry for a media key, or null. */
+/** The watch-history entry for a media key within the retention window, or null. */
 export function findHistory(key: string): HistoryEntry | null {
-  return store.get().find((item) => item.key === key) ?? null;
+  const now = Date.now();
+  return store.get().find((item) => item.key === key && isWithinRecentRetention(item.updatedAt, now)) ?? null;
 }
 
 /**

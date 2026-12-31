@@ -1,8 +1,9 @@
 // Settings: two-column on TV / tablet / desktop (categories + content) and a grouped list on phone.
 // 通用: TV mode + language; 资源集与频道: ChannelsPage; 影视源/直播源/音乐源/能力插件: subpages; 关于: app version.
 import { appInfo, effect, type JSX, Scroll, signal, type Signal, Text, untracked, View } from "nsh";
+import { Torrent } from "tv-torrent";
 import { t, uiLanguage } from "../../core/i18n";
-import { homeCatalog, listPlugins } from "../../core/plugins";
+import { clearCatalogPageCache, clearHomeCache, homeCatalog, listPlugins } from "../../core/plugins";
 import {
   languagePref,
   selectRootTab,
@@ -30,7 +31,7 @@ import { LiveSourcesPage } from "../live/LiveSourcesPage";
 import { MusicSourcesPage } from "../music/MusicSourcesPage";
 import { PluginsPage } from "../plugins/PluginsPage";
 import { playbackSources } from "../../core/sources";
-import { liveSources } from "../../core/live";
+import { clearLivePlaylistCache, liveSources } from "../../core/live";
 import { musicPlayerThemePref, musicSources, setMusicPlayerThemePref, type MusicPlayerTheme } from "../../core/music";
 import { favoriteItems } from "../../core/library/favorites";
 
@@ -50,6 +51,18 @@ const musicThemes = (): readonly { id: MusicPlayerTheme; label: string }[] => [
   { id: "ambient", label: t("music.theme_ambient") },
   { id: "dark", label: t("music.theme_dark") },
 ];
+
+function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  const units = ["B", "KiB", "MiB", "GiB"];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return unit === 0 ? `${Math.round(value)} B` : `${value.toFixed(value >= 10 ? 0 : 1)} ${units[unit]}`;
+}
 
 function ChoiceButtons<T extends string>(props: {
   value: T;
@@ -80,6 +93,91 @@ function SettingRow(props: { title: string; hint?: string; children: JSX.Element
         <If when={props.hint}>{(hint) => <Text class="text-[12px] text-muted-foreground">{hint()}</Text>}</If>
       </View>
       {props.children}
+    </View>
+  );
+}
+
+function StorageCacheSettings() {
+  const magnetUsage = signal<{ bytes: number; limitBytes: number } | null>(null);
+  const message = signal("");
+  const clearingMagnet = signal(false);
+
+  effect(() => {
+    let active = true;
+    try {
+      void Torrent.cacheUsage().then(
+        (usage) => {
+          if (active) magnetUsage.set({ bytes: usage.bytes, limitBytes: usage.limitBytes });
+        },
+        () => {
+          if (active) magnetUsage.set(null);
+        },
+      );
+    } catch {
+      magnetUsage.set(null);
+    }
+    return () => {
+      active = false;
+    };
+  });
+
+  const clearContent = () => {
+    clearHomeCache();
+    clearCatalogPageCache();
+    clearLivePlaylistCache();
+    message.set(t("settings.cache_cleared"));
+  };
+
+  const clearMagnet = () => {
+    if (clearingMagnet()) return;
+    clearingMagnet.set(true);
+    message.set("");
+    try {
+      void Torrent.clearCache().then(
+        () => {
+          clearingMagnet.set(false);
+          magnetUsage.update((current) => ({ bytes: 0, limitBytes: current?.limitBytes ?? 0 }));
+          message.set(t("settings.magnet_cache_cleared"));
+        },
+        (error) => {
+          clearingMagnet.set(false);
+          message.set(t("settings.cache_clear_failed"));
+          console.warn("clearing torrent cache failed", error);
+        },
+      );
+    } catch (error) {
+      clearingMagnet.set(false);
+      message.set(t("settings.cache_clear_failed"));
+      console.warn("clearing torrent cache failed", error);
+    }
+  };
+
+  const magnetHint = () => {
+    const usage = magnetUsage();
+    return usage
+      ? t("settings.magnet_cache_line", {
+          size: formatBytes(usage.bytes),
+          limit: formatBytes(usage.limitBytes),
+        })
+      : t("settings.magnet_cache_hint");
+  };
+
+  return (
+    <View class={`flex-col ${GAP.compact}`}>
+      <Text class="text-[15px] font-semibold text-muted-foreground">{t("settings.storage_cache")}</Text>
+      <SettingRow title={t("settings.content_cache")} hint={t("settings.content_cache_hint")}>
+        <Button label={t("settings.clear_cache")} size="sm" variant="secondary" onPress={clearContent} />
+      </SettingRow>
+      <SettingRow title={t("settings.magnet_cache")} hint={magnetHint()}>
+        <Button
+          label={t("settings.clear_magnet_cache")}
+          size="sm"
+          variant="secondary"
+          busy={clearingMagnet()}
+          onPress={clearMagnet}
+        />
+      </SettingRow>
+      <If when={message()}>{(text) => <Text class="text-[12px] text-muted-foreground">{text()}</Text>}</If>
     </View>
   );
 }
@@ -191,6 +289,9 @@ function PhoneSettings(props: {
           </View>
         </View>
       </Card>
+      <Card padded>
+        <StorageCacheSettings />
+      </Card>
     </View>
   );
 }
@@ -277,6 +378,9 @@ function SettingsRoot(props: {
                           </Text>
                         )}
                       </If>
+                      <View class="pt-3">
+                        <StorageCacheSettings />
+                      </View>
                     </View>
                   }
                 >

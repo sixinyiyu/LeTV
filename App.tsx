@@ -9,6 +9,8 @@ import { MusicPlaybackHost } from "./src/components/MusicPlaybackHost";
 import { DESKTOP_TITLE_BAR_HEIGHT, formFactor, FORM, LaunchCover } from "./src/components/ui";
 import { languageLocale, languagePref } from "./src/core/prefs";
 import { installedPluginsLoaded, refreshSubscribedPlugins } from "./src/core/plugins";
+import { historyLoaded, pruneExpiredHistory } from "./src/core/playback/history";
+import { musicRecentLoaded, pruneExpiredMusicRecent } from "./src/core/music/library";
 import { DesktopLayout, PhoneLayout, TabletLayout, TvLayout } from "./src/layouts";
 import { CatalogListPage } from "./src/pages/catalog/CatalogListPage";
 import { CatalogPageRoute } from "./src/pages/catalog/CatalogPageRoute";
@@ -56,6 +58,15 @@ function App() {
       void refreshSubscribedPlugins().catch((error) => {
         console.warn("checking subscribed plugin updates failed", error);
       });
+    });
+  });
+
+  // Recent plays (watch history and music) expire after three months; persist the cleanup once hydrated.
+  effect(() => {
+    if (!historyLoaded() || !musicRecentLoaded()) return;
+    untracked(() => {
+      pruneExpiredHistory();
+      pruneExpiredMusicRecent();
     });
   });
 

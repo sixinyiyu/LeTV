@@ -143,7 +143,7 @@ test("TV history uses a multi-column 16:9 card grid", async () => {
           episodeName: "第 1 集",
           progress: 120,
           duration: 2400,
-          updatedAt: 2,
+          updatedAt: Date.now() - 1000,
         },
         {
           key: "demo:history-2",
@@ -155,7 +155,7 @@ test("TV history uses a multi-column 16:9 card grid", async () => {
           episodeName: "第 2 集",
           progress: 600,
           duration: 2400,
-          updatedAt: 1,
+          updatedAt: Date.now() - 2000,
         },
       ]),
     },
@@ -212,4 +212,62 @@ test("a favorite whose media library was removed explains why it cannot open", a
   await app.press("已失效收藏");
   expect(app.dialogs().length).toBeGreaterThan(0);
   expect(app.dialogs()[0]).toMatchObject({ title: "这个收藏暂时打不开" });
+});
+
+test("expired watch history and recent plays are cleaned from storage on startup", async () => {
+  const now = Date.now();
+  const old = now - 100 * 24 * 60 * 60 * 1000;
+  const app = await open("../App.tsx", {
+    locale: "zh-CN",
+    storage: {
+      "letv.history.v1": JSON.stringify([
+        {
+          key: "demo:old-history",
+          pluginId: "curated",
+          mediaId: "old-history",
+          title: "过期历史",
+          progress: 10,
+          duration: 100,
+          updatedAt: old,
+        },
+        {
+          key: "demo:fresh-history",
+          pluginId: "curated",
+          mediaId: "fresh-history",
+          title: "有效历史",
+          progress: 20,
+          duration: 100,
+          updatedAt: now - 1000,
+        },
+      ]),
+      "letv.music-recent.v1": JSON.stringify([
+        {
+          sourceId: "source-1",
+          pluginId: "demo-music",
+          sourceName: "演示音乐",
+          item: { id: "old-track", title: "过期歌曲" },
+          playedAt: old,
+        },
+        {
+          sourceId: "source-1",
+          pluginId: "demo-music",
+          sourceName: "演示音乐",
+          item: { id: "fresh-track", title: "有效歌曲" },
+          playedAt: now - 1000,
+        },
+      ]),
+    },
+    width: 1200,
+    height: 1200,
+  });
+  await app.waitFor("首页");
+  await app.waitUntil(() => {
+    const history = JSON.parse(app.storage()["letv.history.v1"] ?? "[]") as { key?: string }[];
+    const recent = JSON.parse(app.storage()["letv.music-recent.v1"] ?? "[]") as { item?: { id?: string } }[];
+    return history.length === 1 && recent.length === 1;
+  });
+  const history = JSON.parse(app.storage()["letv.history.v1"] ?? "[]") as { key?: string }[];
+  const recent = JSON.parse(app.storage()["letv.music-recent.v1"] ?? "[]") as { item?: { id?: string } }[];
+  expect(history[0]?.key).toBe("demo:fresh-history");
+  expect(recent[0]?.item?.id).toBe("fresh-track");
 });

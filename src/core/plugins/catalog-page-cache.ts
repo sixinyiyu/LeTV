@@ -155,6 +155,11 @@ export function saveCatalogPage(
   store.update((current) => ({ ...current, [key]: { page, savedAt: Date.now() } }));
 }
 
+/** Clears every cached catalog page (for tests or the settings cache reset). */
+export function clearCatalogPageCache(): void {
+  if (Object.keys(store.get()).length > 0) store.set({});
+}
+
 /** Removes every cached page of one plugin (e.g. after deleting its settings or plugin). */
 export function removeCatalogPageCache(pluginId: string): void {
   const prefix = `${pluginId}|`;

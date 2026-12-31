@@ -68,7 +68,7 @@ const STORAGE = {
     { id: "source-1", pluginId: "demo-music", name: "演示音乐", config: {}, addedAt: 1 },
   ]),
   "letv.music-recent.v1": JSON.stringify(
-    TRACKS.map((item, index) => ({ ...item, playedAt: 6000 - index * 1000 })),
+    TRACKS.map((item, index) => ({ ...item, playedAt: Date.now() - index * 1000 })),
   ),
   "letv.music-playlists.v1": JSON.stringify([
     {

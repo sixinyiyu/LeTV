@@ -1,6 +1,7 @@
 // Unit tests for restoring a saved playback position and looking up history entries.
 import { expect, test } from "nsh/test";
-import { findHistory, recordHistory, resumePosition, type HistoryEntry } from "./history";
+import { RECENT_RETENTION_MS } from "../store/retention";
+import { findHistory, pruneExpiredHistory, recordHistory, resumePosition, type HistoryEntry } from "./history";
 
 const entry = (patch: Partial<HistoryEntry> = {}): HistoryEntry => ({
   key: "plugin:media",
@@ -68,4 +69,34 @@ test("recordHistory keeps the last playback item for replay", () => {
     },
   });
   expect(findHistory(key)?.playback?.episodeUrl).toBe("https://example.com/movie.m3u8");
+});
+
+test("watch history does not keep entries older than three months", () => {
+  const now = Date.now();
+  const key = `test-history-old-${now}`;
+  recordHistory({
+    key,
+    pluginId: "p",
+    mediaId: "m",
+    title: "过期影片",
+    progress: 42,
+    duration: 100,
+    updatedAt: now - RECENT_RETENTION_MS - 1000,
+  });
+  expect(findHistory(key)).toBe(null);
+});
+
+test("pruneExpiredHistory removes entries once they pass the retention window", () => {
+  const key = `test-history-expire-${Date.now()}`;
+  recordHistory({
+    key,
+    pluginId: "p",
+    mediaId: "m",
+    title: "即将过期影片",
+    progress: 42,
+    duration: 100,
+  });
+  expect(findHistory(key)?.title).toBe("即将过期影片");
+  pruneExpiredHistory(Date.now() + RECENT_RETENTION_MS + 1000);
+  expect(findHistory(key)).toBe(null);
 });
