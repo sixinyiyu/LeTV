@@ -260,7 +260,7 @@ function TvPageHeader(props: { title: string; onBack?: () => void; actions?: JSX
 /**
  * Phone/tablet top bar: 56 points tall, the back button on the left, the actions on the right and the title centered between them.
  */
-function TopBar(props: { overlay?: boolean; title?: string; onBack?: () => void; actions?: JSX.Element }) {
+export function TopBar(props: { overlay?: boolean; title?: string; onBack?: () => void; actions?: JSX.Element }) {
   return (
     <View class={`min-h-14 flex-row items-center gap-2 ${props.overlay ? "px-4" : "px-2"}`} style={{ pointerEvents: "box-none" }}>
       <View class="min-w-11 flex-none flex-row items-center" style={{ pointerEvents: "box-none" }}>

@@ -1,12 +1,13 @@
 // Settings: two-column on TV / tablet / desktop (categories + content) and a grouped list on phone.
 // 通用: TV mode + language; 资源集与频道: ChannelsPage; 影视源/直播源/音乐源/能力插件: subpages; 关于: app version.
-import { appInfo, effect, type JSX, Scroll, signal, type Signal, Text, untracked, View } from "nsh";
+import { appInfo, effect, type JSX, Scroll, signal, Text, View } from "nsh";
 import { Torrent } from "tv-torrent";
 import { t, uiLanguage } from "../../core/i18n";
 import { clearCatalogPageCache, clearHomeCache, homeCatalog, listPlugins } from "../../core/plugins";
 import {
   languagePref,
   selectRootTab,
+  selectSettingsSection,
   setLanguagePref,
   setTvModePref,
   settingsSection,
@@ -68,15 +69,18 @@ function ChoiceButtons<T extends string>(props: {
   value: T;
   choices: readonly { id: T; label: string }[];
   onChoose: (id: T) => void;
+  /** Phones share the row width evenly so three language choices never wrap onto a second line. */
+  stretch?: boolean;
 }) {
   return (
-    <View class="flex-row flex-wrap items-center gap-2">
+    <View class={`flex-row items-center gap-2 ${props.stretch ? "" : "flex-wrap"}`}>
       <Each of={props.choices} key={(choice) => choice.id}>
         {(choice) => (
           <Button
             label={choice().label}
             size="sm"
             variant={props.value === choice().id ? "primary" : "secondary"}
+            fill={props.stretch}
             onPress={() => props.onChoose(choice().id)}
           />
         )}
@@ -231,16 +235,17 @@ function PhoneSettings(props: {
           <Text class="text-[15px] font-semibold text-muted-foreground">{t("settings.general")}</Text>
           <View class="flex-col gap-1">
             <Text class="text-[14px] font-semibold text-foreground">{t("tv.mode")}</Text>
-            <ChoiceButtons value={tvModePref()} choices={tvModes()} onChoose={setTvModePref} />
+            <ChoiceButtons stretch value={tvModePref()} choices={tvModes()} onChoose={setTvModePref} />
           </View>
           <View class="flex-col gap-1">
             <Text class="text-[14px] font-semibold text-foreground">{t("language.title")}</Text>
-            <ChoiceButtons value={languagePref()} choices={languages()} onChoose={setLanguagePref} />
+            <ChoiceButtons stretch value={languagePref()} choices={languages()} onChoose={setLanguagePref} />
           </View>
           <View class="flex-col gap-1">
             <Text class="text-[14px] font-semibold text-foreground">{t("music.theme")}</Text>
             <Text class="text-[12px] text-muted-foreground">{t("music.theme_hint")}</Text>
             <ChoiceButtons
+              stretch
               value={musicPlayerThemePref()}
               choices={musicThemes()}
               onChoose={setMusicPlayerThemePref}
@@ -297,7 +302,8 @@ function PhoneSettings(props: {
 }
 
 function SettingsRoot(props: {
-  section: Signal<SettingsSection>;
+  section: () => SettingsSection;
+  onSection: (section: SettingsSection) => void;
   onChannels: () => void;
   onSources: () => void;
   onLive: () => void;
@@ -315,7 +321,7 @@ function SettingsRoot(props: {
 
   return (
     <Scroll class="flex-1">
-      <View class={`flex-1 ${GAP.section} py-4`}>
+      <View class={`${GAP.section} py-4`}>
         <View class={`flex-row items-center justify-between ${gutterX()}`}>
           <View class="min-w-0 flex-1 flex-row items-center gap-2">
             <Text class="text-[27px] font-bold text-foreground">{t("settings.title")}</Text>
@@ -338,7 +344,7 @@ function SettingsRoot(props: {
               onSources={props.onSources}
               onLive={props.onLive}
               onMusic={props.onMusic}
-              onPlugins={() => props.section.set("plugins")}
+              onPlugins={() => props.onSection("plugins")}
             />
           }
         >
@@ -347,17 +353,17 @@ function SettingsRoot(props: {
               <CategoryButton
                 label={t("settings.general")}
                 active={section() === "general"}
-                onPress={() => props.section.set("general")}
+                onPress={() => props.onSection("general")}
               />
               <CategoryButton label={t("settings.home_channels")} active={false} onPress={props.onChannels} />
               <CategoryButton label={t("settings.sources")} active={false} onPress={props.onSources} />
               <CategoryButton label={t("settings.live_sources")} active={false} onPress={props.onLive} />
               <CategoryButton label={t("settings.music_sources")} active={false} onPress={props.onMusic} />
-              <CategoryButton label={t("settings.plugins")} active={false} onPress={() => props.section.set("plugins")} />
+              <CategoryButton label={t("settings.plugins")} active={false} onPress={() => props.onSection("plugins")} />
               <CategoryButton
                 label={t("settings.about")}
                 active={section() === "about"}
-                onPress={() => props.section.set("about")}
+                onPress={() => props.onSection("about")}
               />
             </View>
 
@@ -427,7 +433,7 @@ function SettingsRoot(props: {
                     <EntryRow
                       title={t("settings.plugins")}
                       hint={t("settings.plugins_line", { count: pluginCount() })}
-                      onPress={() => props.section.set("plugins")}
+                      onPress={() => props.onSection("plugins")}
                     />
                   </View>
                 </If>
@@ -444,11 +450,8 @@ function SettingsRoot(props: {
 }
 
 export function SettingsPage() {
-  const section = signal<SettingsSection>(settingsSection());
-  effect(() => {
-    const target = settingsSection();
-    untracked(() => section.set(target));
-  });
+  const section = () => settingsSection();
+  const setSection = (next: SettingsSection) => selectSettingsSection(next);
   return (
     <If
       when={section() === "plugins"}
@@ -467,30 +470,31 @@ export function SettingsPage() {
                       else={
                         <SettingsRoot
                           section={section}
-                          onChannels={() => section.set("channels")}
-                          onSources={() => section.set("sources")}
-                          onLive={() => section.set("live")}
-                          onMusic={() => section.set("music")}
+                          onSection={setSection}
+                          onChannels={() => setSection("channels")}
+                          onSources={() => setSection("sources")}
+                          onLive={() => setSection("live")}
+                          onMusic={() => setSection("music")}
                         />
                       }
                     >
-                      <MusicSourcesPage onBack={() => section.set("general")} />
+                      <MusicSourcesPage onBack={() => setSection("general")} />
                     </If>
                   }
                 >
-                  <LiveSourcesPage onBack={() => section.set("general")} />
+                  <LiveSourcesPage onBack={() => setSection("general")} />
                 </If>
               }
             >
-              <SourcesPage onBack={() => section.set("general")} />
+              <SourcesPage onBack={() => setSection("general")} />
             </If>
           }
         >
-          <ChannelsPage onBack={() => section.set("general")} />
+          <ChannelsPage onBack={() => setSection("general")} />
         </If>
       }
     >
-      <PluginsPage onBack={() => section.set("general")} />
+      <PluginsPage onBack={() => setSection("general")} />
     </If>
   );
 }

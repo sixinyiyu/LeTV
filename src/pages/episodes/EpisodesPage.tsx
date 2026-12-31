@@ -296,7 +296,7 @@ export function EpisodesPage(props: { route: EpisodesRoute }) {
   return (
     <Page title={props.route.title} onBack={() => nav.pop()} popOnBack>
       <Scroll class="flex-1">
-        <View class={`flex-1 ${GAP.section} py-4`}>
+        <View class={`${GAP.section} py-4`}>
           {/* header */}
           <View class={`flex-row items-center gap-4 ${gutterX()}`}>
             <If when={poster()}>

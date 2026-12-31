@@ -6,6 +6,7 @@ export {
   selectChannel,
   resetActiveChannel,
   settingsSection,
+  selectSettingsSection,
   openSettingsSection,
   type RootTab,
   type ChannelId,

@@ -58,7 +58,7 @@ export function TvBoxTopicPage(props: { route: TvBoxTopicRoute }) {
 
   return (
     <Scroll class="flex-1">
-      <View class={`flex-1 flex-col ${GAP.section} ${gutterX()} py-4`}>
+      <View class={`flex-col ${GAP.section} ${gutterX()} py-4`}>
         <View class="flex-row items-center gap-2">
           <IconButton icon="back" label={t("common.back")} variant="ghost" onPress={() => nav.pop()} />
           <View class="min-w-0 flex-1 flex-col">

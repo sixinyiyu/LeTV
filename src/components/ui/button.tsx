@@ -105,6 +105,8 @@ export interface ButtonProps {
   busyLabel?: string;
   /** The screen reader text (label by default). */
   accessibilityLabel?: string;
+  /** Equal-width sibling in a row (phone quick choices): fills the width with compact horizontal padding. */
+  fill?: boolean;
   /** Only for the layout. */
   class?: string;
 }
@@ -140,7 +142,9 @@ export function Button(props: ButtonProps) {
   const look = () => tokensOf(variant());
   const size = () => SIZE[props.size ?? "md"];
   const progress = () => Math.min(1, Math.max(0, props.progress ?? 0));
-  const labelClass = () => `min-w-0 shrink line-clamp-1 font-semibold ${look().label} ${size().label}`;
+  const frame = () => (props.fill ? `h-9 min-w-0 flex-1 ${GAP.tight} px-1.5` : size().frame);
+  const labelSize = () => (props.fill ? "text-[14px]" : size().label);
+  const labelClass = () => `min-w-0 shrink line-clamp-1 font-semibold ${look().label} ${labelSize()}`;
 
   return (
     <BaseButton
@@ -155,7 +159,7 @@ export function Button(props: ButtonProps) {
       }}
       onFocusIn={props.onFocus}
       onFocusOut={props.onBlur}
-      class={`flex-row items-center justify-center overflow-hidden rounded-full ${focusRingClass()} disabled:opacity-40 ${showBusy() ? "opacity-60" : ""} ${variant() === "glass" ? glassSurfaceClass() : ""} ${FRAME[variant()]} ${size().frame} ${props.class ?? ""}`}
+      class={`flex-row items-center justify-center overflow-hidden rounded-full ${focusRingClass()} disabled:opacity-40 ${showBusy() ? "opacity-60" : ""} ${variant() === "glass" ? glassSurfaceClass() : ""} ${FRAME[variant()]} ${frame()} ${props.class ?? ""}`}
       style={buttonSurfaceStyle(variant() === "glass")}
       activeStyle={buttonActiveStyle(variant() === "glass")}
       focusVisibleStyle={tvFocusStyle("control")}

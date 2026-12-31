@@ -41,7 +41,7 @@ export function PlaylistPage() {
   return (
     <Page title={t("playback.list_title")} onBack={() => nav.pop()} popOnBack>
       <Scroll class="flex-1">
-        <View class={`flex-1 ${GAP.section} py-4`}>
+        <View class={`${GAP.section} py-4`}>
           <If
             when={session() !== null && session()!.items.length > 0}
             else={

@@ -23,7 +23,7 @@ export {
   READABLE,
   wideLayout,
 } from "./layout";
-export { Page, PageBody, PaneLevel, DesktopChrome } from "./page";
+export { Page, PageBody, PaneLevel, DesktopChrome, TopBar } from "./page";
 export { createSelector } from "./selector";
 export { GAP, LAYOUT_SPACE, PAD, PAD_X, PAD_Y, SPACE, type SpaceToken } from "./spacing";
 export { ListSkeleton, Skeleton, Spinner } from "./spinner";

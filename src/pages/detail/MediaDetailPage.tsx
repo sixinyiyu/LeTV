@@ -4,6 +4,7 @@ import { computed, resource, Scroll, signal, Text, View } from "nsh";
 import type { Media, MusicItem, Person } from "tv-native";
 import { AppImage } from "../../components/AppImage";
 import { MediaPoster, posterSize } from "../../components/MediaPoster";
+import { posterGridMetrics } from "../../components/poster-grid-layout";
 import { SectionView } from "../../components";
 import {
   Button,
@@ -157,12 +158,13 @@ function stillWidth(): number {
   }
 }
 
-function StillCard(props: { src: string }) {
-  const width = stillWidth();
+function StillCard(props: { src: string; width?: number; testID?: string }) {
+  const width = () => props.width ?? stillWidth();
   return (
     <View
+      testID={props.testID}
       class="overflow-hidden rounded-(--radius) bg-secondary"
-      style={{ width, height: Math.round((width * 9) / 16) }}
+      style={{ width: width(), height: Math.round((width() * 9) / 16) }}
     >
       <AppImage src={props.src} style={{ objectFit: "cover" }} class="w-full h-full" />
     </View>
@@ -210,6 +212,14 @@ function CastCard(props: { person: Person }) {
 export function MediaDetailPage(props: { route: DetailRoute }) {
   const scrollY = signal(0);
   const viewportH = signal(0);
+  const stillsWidth = signal(0);
+  const stillCardWidth = () => {
+    const base = stillWidth();
+    if (stillsWidth() <= 0) return base;
+    return (
+      posterGridMetrics(stillsWidth(), 4, formFactor(), { w: base, h: Math.round((base * 9) / 16) }).cardWidth ?? base
+    );
+  };
   const castTop = signal(Number.MAX_SAFE_INTEGER);
   const extraTop = signal(Number.MAX_SAFE_INTEGER);
   const stillsTop = signal(Number.MAX_SAFE_INTEGER);
@@ -288,7 +298,7 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
   return (
     <Page title={props.route.title} onBack={() => nav.pop()} popOnBack>
       <Scroll class="flex-1" onScroll={handleScroll} onLayout={({ bounds }) => viewportH.set(bounds.size.height)} scrollEventThrottle={100}>
-        <View class={`flex-1 ${GAP.section} py-4`}>
+        <View class={`${GAP.section} py-4`}>
           <If when={!plugin()}>
             <Empty icon="alert" title={t("plugins.missing")}>
               <Button label={t("common.back")} variant="secondary" onPress={() => nav.pop()} />
@@ -482,10 +492,17 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
                           <If
                             when={formFactor() === "tv"}
                             else={
-                              <View class={`${gutterX()} flex-row flex-wrap ${GAP.element} py-1`}>
-                                <Each of={d().backdrops} key="index">
-                                  {(src) => <StillCard src={src()} />}
-                                </Each>
+                              <View class={gutterX()}>
+                                <View
+                                  class={`flex-row flex-wrap ${GAP.element} py-1`}
+                                  onLayout={({ bounds }) => stillsWidth.set(bounds.size.width)}
+                                >
+                                  <Each of={d().backdrops} key="index">
+                                    {(src, index) => (
+                                      <StillCard src={src()} width={stillCardWidth()} testID={`detail-still-${index()}`} />
+                                    )}
+                                  </Each>
+                                </View>
                               </View>
                             }
                           >

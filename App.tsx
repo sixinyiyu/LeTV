@@ -1,5 +1,6 @@
 import { effect, mount, untracked, View } from "nsh";
 import { NavStack } from "nsh/base";
+import { BackHandler } from "nsh/mobile";
 import { Window } from "nsh/desktop";
 import { setLocale } from "nsh/i18n";
 import { ChannelsLoader } from "./src/components/ChannelsLoader";
@@ -7,7 +8,16 @@ import { DesktopTitleBar } from "./src/components";
 import { MusicMiniPlayer } from "./src/components/MusicMiniPlayer";
 import { MusicPlaybackHost } from "./src/components/MusicPlaybackHost";
 import { DESKTOP_TITLE_BAR_HEIGHT, formFactor, FORM, hideLaunchCover, LaunchCover } from "./src/components/ui";
-import { languageLocale, languagePref } from "./src/core/prefs";
+import {
+  activeChannel,
+  languageLocale,
+  languagePref,
+  rootTab,
+  selectChannel,
+  selectRootTab,
+  selectSettingsSection,
+  settingsSection,
+} from "./src/core/prefs";
 import { installedPluginsLoaded, refreshSubscribedPlugins } from "./src/core/plugins";
 import { historyLoaded, pruneExpiredHistory } from "./src/core/playback/history";
 import { musicRecentLoaded, pruneExpiredMusicRecent } from "./src/core/music/library";
@@ -45,7 +55,28 @@ function RootLayout() {
   );
 }
 
+function handleRootBack(): boolean {
+  // Pushed routes are handled by NavStack first; only unwind the root navigation state here.
+  const routes = rootStack.routes();
+  if (routes[routes.length - 1]?.name !== "main") return false;
+  if (rootTab() === "settings" && settingsSection() !== "general") {
+    selectSettingsSection("general");
+    return true;
+  }
+  if (activeChannel() !== "home") {
+    selectChannel("home");
+    return true;
+  }
+  if (rootTab() !== "home") {
+    selectRootTab("home");
+    return true;
+  }
+  return false;
+}
+
 function App() {
+  BackHandler.on("press", handleRootBack);
+
   // The launch cover is drawn above the first screen on mobile/TV; leave it once that first frame is on
   // screen, otherwise it stays over the app forever (desktop skips the cover at launch).
   effect(() => {

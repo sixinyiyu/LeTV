@@ -539,7 +539,7 @@ export function PluginsPage(props: { onBack?: () => void }) {
 
   return (
     <Scroll class="flex-1">
-      <View class={`flex-1 ${GAP.section} py-4`}>
+      <View class={`${GAP.section} py-4`}>
         <View class={`flex-row items-center gap-2 ${gutterX()}`}>
           <If when={props.onBack}>
             {(onBack) => <IconButton icon="back" label={t("common.back")} variant="ghost" onPress={() => onBack()()} />}

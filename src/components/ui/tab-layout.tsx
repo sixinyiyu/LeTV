@@ -279,5 +279,11 @@ function BottomBar<T extends string>(props: NavProps<T>) {
 
 /** Placed at the end of a root page's scrollable content: clears the floating bottom bar on phones and leaves a light margin on tablet, desktop, and TV. */
 export function TabBarSpacer() {
-  return <View class={`${activeForm() === "phone" ? "h-20" : "h-6"} mb-[env(safe-area-inset-bottom)]`} />;
+  return (
+    <If when={activeForm() === "phone"} else={<View testID="tab-bar-spacer" class="h-6" />}>
+      <View testID="tab-bar-spacer" class="pb-[env(safe-area-inset-bottom)]">
+        <View class="h-20" />
+      </View>
+    </If>
+  );
 }

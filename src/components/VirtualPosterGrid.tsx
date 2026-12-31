@@ -5,6 +5,7 @@ import type { Media } from "tv-native";
 import { Button, formFactor, GAP, gutter, gutterX, Pressable, Spinner, TabBarSpacer } from "./ui";
 import { EndOfList } from "./EndOfList";
 import { MediaPoster, posterSize } from "./MediaPoster";
+import { posterGridMetrics } from "./poster-grid-layout";
 import { t } from "../core/i18n";
 
 const GRID_GAP = 12;
@@ -22,11 +23,16 @@ export interface VirtualPosterGridProps {
 
 export function VirtualPosterGrid(props: VirtualPosterGridProps) {
   const width = signal(0);
-  const columns = computed(() => {
+  const metrics = computed(() => {
     const size = posterSize();
+    if (width() <= 0) {
+      return { columns: formFactor() === "phone" ? 3 : 4, cardWidth: size.w };
+    }
     const available = Math.max(size.w, width() - gutter() * 2);
-    return Math.max(1, Math.floor((available + GRID_GAP) / (size.w + GRID_GAP)));
+    return posterGridMetrics(available, 4, formFactor(), size, GRID_GAP);
   });
+  const columns = () => Math.max(1, metrics().columns);
+  const cardWidth = () => metrics().cardWidth ?? posterSize().w;
   const contentStyle = computed(() => ({
     paddingHorizontal: gutter(),
     paddingTop: 4,
@@ -84,13 +90,15 @@ export function VirtualPosterGrid(props: VirtualPosterGridProps) {
       )}
     >
       {(item) => (
-        <Pressable
-          onPress={() => props.onOpen(item())}
-          accessibilityLabel={item().title}
-          class="rounded-(--radius)"
-        >
-          <MediaPoster media={item()} />
-        </Pressable>
+        <View style={{ width: cardWidth() }}>
+          <Pressable
+            onPress={() => props.onOpen(item())}
+            accessibilityLabel={item().title}
+            class="rounded-(--radius)"
+          >
+            <MediaPoster media={item()} width={cardWidth()} />
+          </Pressable>
+        </View>
       )}
     </List>
   );

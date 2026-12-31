@@ -32,9 +32,15 @@ export function selectRootTab(next: RootTab): void {
 /** Which section the settings page should show (e.g. "sources" when sent from the episodes page). */
 export const settingsSection = (): SettingsSection => settingsRequest().section;
 
+/** Switches the visible settings section without changing the root tab. */
+export function selectSettingsSection(section: SettingsSection): void {
+  if (settingsRequest().section === section) return;
+  settingsRequest.update((current) => ({ section, seq: current.seq + 1 }));
+}
+
 /** Opens settings at `section` (switching the root tab to settings). */
 export function openSettingsSection(section: SettingsSection): void {
-  settingsRequest.update((current) => ({ section, seq: current.seq + 1 }));
+  selectSettingsSection(section);
   selectRootTab("settings");
 }
 

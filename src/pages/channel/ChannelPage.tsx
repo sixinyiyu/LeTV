@@ -3,13 +3,13 @@
 // - `channel.page` → Catalog.page() declarative page (topic/channel/campaign templates)
 import { computed, effect, signal, Text, untracked, View } from "nsh";
 import type { Media } from "tv-native";
-import { Button, Empty, gutterX } from "../../components/ui";
+import { Button, Empty, formFactor, gutterX, TopBar } from "../../components/ui";
 import { PosterGridSkeleton } from "../../components/PosterGridSkeleton";
 import { VirtualPosterGrid } from "../../components/VirtualPosterGrid";
 import { t, uiLanguage } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
 import { homeCatalog, loadCatalogList } from "../../core/plugins";
-import { channelDef, openSettingsSection, type ChannelId } from "../../core/prefs";
+import { channelDef, openSettingsSection, selectChannel, type ChannelId } from "../../core/prefs";
 import { CatalogPageView } from "../catalog/CatalogPageView";
 import { nav } from "../../router";
 
@@ -86,21 +86,37 @@ export function ChannelPage(props: { channel: ChannelId }) {
     void load(pageNumber() + 1, false);
   };
   const title = () => def()?.title ?? t("channels.title");
+  const phone = () => formFactor() === "phone";
 
   return (
     <>
       <If when={!!catalog() && !!pageId()}>
-        <CatalogPageView plugin={catalog()!} pageId={pageId()} title={title()} />
+        <If
+          when={phone()}
+          else={<CatalogPageView plugin={catalog()!} pageId={pageId()} title={title()} />}
+        >
+          <View class="min-h-0 flex-1 flex-col">
+            <TopBar title={title()} onBack={() => selectChannel("home")} />
+            <CatalogPageView plugin={catalog()!} pageId={pageId()} title={title()} embedded />
+          </View>
+        </If>
       </If>
 
       <If when={!pageId()}>
         <View class="min-h-0 flex-1 flex-col">
-          <View class={`flex-row items-center justify-between ${gutterX()} pb-2 pt-4`}>
-            <Text class="text-[27px] font-bold text-foreground">{title()}</Text>
-            <If when={catalog()?.name ?? null}>
-              {(name) => <Text class="text-[13px] text-muted-foreground">{name()}</Text>}
-            </If>
-          </View>
+          <If
+            when={phone()}
+            else={
+              <View class={`flex-row items-center justify-between ${gutterX()} pb-2 pt-4`}>
+                <Text class="text-[27px] font-bold text-foreground">{title()}</Text>
+                <If when={catalog()?.name ?? null}>
+                  {(name) => <Text class="text-[13px] text-muted-foreground">{name()}</Text>}
+                </If>
+              </View>
+            }
+          >
+            <TopBar title={title()} onBack={() => selectChannel("home")} />
+          </If>
 
           <If
             when={!catalog()}

@@ -167,7 +167,7 @@ export function CatalogPageView(props: CatalogPageViewProps) {
 
   return (
     <Scroll class="flex-1">
-      <View class={`flex-1 flex-col ${GAP.section} pt-4 pb-6`}>
+      <View class={`flex-col ${GAP.section} pt-4 pb-6`}>
         <If when={props.onBack}>
           {(onBack) => (
             <View class={`flex-row items-center gap-2 ${gutterX()}`}>
