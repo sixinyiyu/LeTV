@@ -4,6 +4,8 @@ import { Window } from "nsh/desktop";
 import { setLocale } from "nsh/i18n";
 import { ChannelsLoader } from "./src/components/ChannelsLoader";
 import { DesktopTitleBar } from "./src/components";
+import { MusicMiniPlayer } from "./src/components/MusicMiniPlayer";
+import { MusicPlaybackHost } from "./src/components/MusicPlaybackHost";
 import { DESKTOP_TITLE_BAR_HEIGHT, formFactor, FORM, LaunchCover } from "./src/components/ui";
 import { languageLocale, languagePref } from "./src/core/prefs";
 import { DesktopLayout, PhoneLayout, TabletLayout, TvLayout } from "./src/layouts";
@@ -48,6 +50,7 @@ function App() {
 
   return (
     <View class="flex-1 bg-background">
+      <MusicPlaybackHost />
       <ChannelsLoader />
       <If when={FORM === "desktop"}>
         <DesktopTitleBar />
@@ -78,6 +81,7 @@ function App() {
           }
         }}
       </NavStack>
+      <MusicMiniPlayer />
       <LaunchCover />
     </View>
   );

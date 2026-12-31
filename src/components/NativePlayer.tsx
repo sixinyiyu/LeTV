@@ -3,6 +3,18 @@
 import { nativeComponent } from "nsh";
 import type { PlayMedia } from "tv-player";
 
+export interface NativePlayerSession {
+  title: string;
+  subtitle?: string;
+  hasNext?: boolean;
+}
+
+export interface NativePlayerMediaAction {
+  action: "play" | "pause" | "seek" | "skip" | "next";
+  position?: number;
+  delta?: number;
+}
+
 export interface NativePlayerProps {
   media?: PlayMedia;
   paused?: boolean;
@@ -11,6 +23,8 @@ export interface NativePlayerProps {
   muted?: boolean;
   resizeMode?: string;
   quality?: "auto" | "highest" | number;
+  /** Android media-session / background-playback metadata. */
+  session?: NativePlayerSession | null;
 }
 
 export interface NativePlayerTrack {
@@ -37,9 +51,11 @@ export interface NativePlayerEvents {
   tracks: NativePlayerTracks;
   info: unknown;
   levels: { brightness?: number; volume?: number };
+  /** Notification / lock-screen / headset transport actions (Android). */
+  media: NativePlayerMediaAction;
 }
 
 export const NativePlayer = nativeComponent<NativePlayerProps, NativePlayerEvents>("tv.player", {
-  props: ["media", "paused", "rate", "volume", "muted", "resizeMode", "quality"],
-  events: ["progress", "buffer", "load", "loadStart", "end", "error", "tracks", "info", "levels"],
+  props: ["media", "paused", "rate", "volume", "muted", "resizeMode", "quality", "session"],
+  events: ["progress", "buffer", "load", "loadStart", "end", "error", "tracks", "info", "levels", "media"],
 });

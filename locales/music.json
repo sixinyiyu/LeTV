@@ -200,6 +200,14 @@
     "en": "Playlist",
     "zh": "播放列表"
   },
+  "music.open_player": {
+    "en": "Open music player: %{title}",
+    "zh": "打开音乐播放器：%{title}"
+  },
+  "music.stop": {
+    "en": "Stop playback",
+    "zh": "停止播放"
+  },
   "music.playlist_count": {
     "en": "%{count} tracks",
     "zh": "%{count} 首"

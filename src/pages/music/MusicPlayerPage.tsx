@@ -1,10 +1,8 @@
 // 音频播放页: native audio playback with an ambient cover backdrop, synced/word-level lyrics,
 // an immersive full-screen lyric stage, playback modes, quality selection and a queue drawer.
-import { computed, effect, List, resource, signal, Text, untracked, View, type KeyEvent, type NativeComponentRef } from "nsh";
+import { computed, effect, List, resource, signal, Text, untracked, View, type KeyEvent } from "nsh";
 import { Slider } from "nsh/base";
-import type { PlayMedia } from "tv-player";
 import { AppImage } from "../../components/AppImage";
-import { NativePlayer } from "../../components/NativePlayer";
 import {
   Button,
   Empty,
@@ -17,33 +15,45 @@ import {
   wideLayout,
 } from "../../components/ui";
 import { t, uiLanguage } from "../../core/i18n";
-import { errorMessage } from "../../core/lib";
 import {
-  MUSIC_PLAYBACK_MODES,
-  MUSIC_QUALITIES,
   fetchLrclibLyrics,
   findMusicSource,
-  matchMusicSources,
-  musicMediaSource,
-  musicSources,
   musicPluginOf,
   musicPlaybackModePref,
   musicPlayerThemePref,
   musicQualityPref,
-  nextMusicIndex,
   onlineLyricsPref,
   parseLyrics,
-  previousMusicIndex,
   resolveMusicLyrics,
-  setMusicPlaybackModePref,
   setMusicPlayerThemePref,
-  setMusicQualityPref,
   type MusicPlaybackMode,
   type MusicPlayerTheme,
   type MusicQuality,
 } from "../../core/music";
 import { directMusicMedia } from "../../core/music/direct";
-import { musicSession, selectMusicIndex, startMusicPlayback, type MusicPlayItem } from "../../core/music/session";
+import { musicSession, type MusicPlayItem } from "../../core/music/session";
+import {
+  musicCanNext as canNext,
+  musicCanPrev as canPrev,
+  musicControlsDisabled as controlsDisabled,
+  musicCurrentItem,
+  musicCurrentTime as currentTime,
+  musicCycleMode,
+  musicCycleQuality,
+  musicDuration as duration,
+  musicFallbackBusy as fallbackBusy,
+  musicLoaded,
+  musicNext,
+  musicPaused as paused,
+  musicPlaybackError as playbackError,
+  musicPlaybackLoading as playbackLoading,
+  musicPrevious,
+  musicRetry,
+  musicSeekDisabled as seekDisabled,
+  musicSwitchTo,
+  musicSeekTo,
+  musicTogglePlay,
+} from "../../core/music/playback";
 import { listPlugins } from "../../core/plugins";
 import { nav } from "../../router";
 import { ImmersiveLyrics, MusicLyricsPanel } from "./MusicLyrics";
@@ -275,10 +285,7 @@ function Transport(props: {
 
 export function MusicPlayerPage() {
   const session = () => musicSession();
-  const item = (): MusicPlayItem | null => {
-    const current = session();
-    return current ? current.items[current.index] ?? null : null;
-  };
+  const item = (): MusicPlayItem | null => musicCurrentItem();
   const wide = () => wideLayout();
   const quality = () => musicQualityPref();
   const mode = () => musicPlaybackModePref();
@@ -291,72 +298,6 @@ export function MusicPlayerPage() {
   const showQueue = signal(false);
   const controlsVisible = signal(true);
   let controlsTimer: ReturnType<typeof setTimeout> | null = null;
-  const replayNonce = signal(0);
-  const pendingSeek = signal<number | null>(null);
-  const pendingPaused = signal<boolean | null>(null);
-  const paused = signal(false);
-  const muted = signal(false);
-  const currentTime = signal(0);
-  const duration = signal(0);
-  const error = signal<string | null>(null);
-  /** The playback key the native player has reported loaded; a new track/quality starts unloaded. */
-  const loadedKey = signal<string | null>(null);
-  const fallbackBusy = signal(false);
-  const fallbackAttempted = signal<string | null>(null);
-  let playerRef: NativeComponentRef | undefined;
-
-  const playbackKey = () => {
-    const current = session();
-    const currentItem = item();
-    return current && currentItem
-      ? `${currentItem.sourceId}:${current.index}:${currentItem.item.id}:${quality()}:${replayNonce()}`
-      : null;
-  };
-  const playback = resource(
-    playbackKey,
-    async (key, info) => {
-      const current = untracked(session);
-      const currentItem = untracked(item);
-      if (!current || !currentItem) return null;
-      const chosenQuality = untracked(quality);
-      const direct = directMusicMedia(currentItem.item);
-      let url = direct?.url ?? "";
-      let headers: Record<string, string> = direct?.headers ?? {};
-      let expiresAt: number | null = direct?.expiresAt ?? null;
-      if (!direct) {
-        const plugins = listPlugins(uiLanguage());
-        const source = findMusicSource(currentItem.sourceId);
-        const plugin =
-          plugins.find((entry) => entry.id === currentItem.pluginId) ??
-          (source ? musicPluginOf(source, uiLanguage()) : null);
-        if (!plugin) throw new Error(t("music.plugin_missing"));
-        const config: Record<string, string> = source?.config ?? {};
-        const resolved = await musicMediaSource(plugin, config, currentItem.item, chosenQuality, info.signal);
-        url = resolved.url;
-        headers = resolved.headers ?? {};
-        expiresAt = resolved.expiresAt ?? null;
-      }
-      const media: PlayMedia = {
-        url,
-        headers,
-        key: `${currentItem.sourceId}:${currentItem.item.id}:${chosenQuality}:${untracked(replayNonce)}`,
-        connections: 1,
-        // MusicPage re-resolves the URL on retry; the player has no expiry/renewal callback here, so
-        // keep music on the plain HTTP path instead of the native renewal/transfer path.
-        renewable: false,
-        expiresAt,
-        subtitles: [],
-        live: false,
-      };
-      return { key, media, item: currentItem, session: current };
-    },
-  );
-  const activePlayback = computed(() => {
-    const entry = playback();
-    const key = playbackKey();
-    return entry && key !== null && entry.key === key ? entry : null;
-  });
-  const playbackLoading = () => playbackKey() !== null && activePlayback() === null && playback.error() === undefined;
 
   const lyricsKey = () => {
     const current = session();
@@ -399,22 +340,9 @@ export function MusicPlayerPage() {
     const parsed = parsedLyrics();
     return Boolean(parsed && parsed.synced && parsed.lines.length > 0);
   };
-  const playbackError = () => {
-    const own = error();
-    if (own) return own;
-    const failed = playback.error();
-    if (failed !== undefined && activePlayback() === null) return errorMessage(failed);
-    return null;
-  };
-  const loaded = () => {
-    const key = playbackKey();
-    return key !== null && loadedKey() === key;
-  };
-  const controlsDisabled = () => !activePlayback() || !loaded() || fallbackBusy() || playbackError() !== null;
-  const seekDisabled = () => controlsDisabled() || duration() <= 0;
   /** Controls stay pinned while the music is not actively playing or the user is interacting with a panel. */
   const controlsPinned = () =>
-    !session() || !loaded() || paused() || fallbackBusy() || playbackLoading() || playbackError() !== null || showQueue();
+    !session() || !musicLoaded() || paused() || fallbackBusy() || playbackLoading() || playbackError() !== null || showQueue();
   const controlsShown = () => controlsVisible() || controlsPinned();
   const clearControlsTimer = () => {
     if (controlsTimer !== null) {
@@ -459,133 +387,30 @@ export function MusicPlayerPage() {
     return clearControlsTimer;
   });
 
-  const switchTo = (index: number) => {
-    pendingSeek.set(null);
-    pendingPaused.set(null);
-    selectMusicIndex(index);
-    paused.set(false);
-    error.set(null);
-    loadedKey.set(null);
-    fallbackAttempted.set(null);
-    currentTime.set(0);
-    duration.set(0);
-  };
-
-  /**
-   * A catalog track carries its own direct URL and normally never needs a music source. If that
-   * URL fails (an expired/blocked CDN link, a redirect the player cannot follow), match the track
-   * against the configured music sources and switch the queue to the matched tracks, just like
-   * video playback falls back to source matching.
-   */
-  const fallbackToMusicSources = async () => {
-    const current = untracked(session);
-    const currentItem = untracked(item);
-    if (!current || !currentItem || fallbackBusy()) return;
-    if (!directMusicMedia(currentItem.item)) return;
-    const key = `${currentItem.sourceId}:${currentItem.item.id}`;
-    if (fallbackAttempted() === key) return;
-    fallbackAttempted.set(key);
-    if (musicSources().length === 0) {
-      error.set(t("music.no_sources"));
-      return;
-    }
-    fallbackBusy.set(true);
-    error.set(null);
-    try {
-      const candidates = await matchMusicSources(
-        {
-          title: currentItem.item.title,
-          artist: currentItem.item.artist ?? null,
-          album: currentItem.item.album ?? null,
-          duration: currentItem.item.duration ?? null,
-        },
-        uiLanguage(),
-      );
-      if (candidates.length === 0) {
-        error.set(t("music.match_none"));
-        return;
-      }
-      const queue: MusicPlayItem[] = candidates.map((candidate) => ({
-        sourceId: candidate.sourceId,
-        pluginId: candidate.pluginId,
-        sourceName: candidate.sourceName,
-        item: candidate.item,
-      }));
-      pendingSeek.set(null);
-      pendingPaused.set(null);
-      paused.set(false);
-      loadedKey.set(null);
-      currentTime.set(0);
-      duration.set(0);
-      fallbackAttempted.set(null);
-      startMusicPlayback(currentItem.item.title, queue, 0);
-    } catch (reason) {
-      error.set(t("music.match_failed", { reason: errorMessage(reason) }));
-    } finally {
-      fallbackBusy.set(false);
-    }
-  };
-
   const next = () => {
     showControls();
-    const current = session();
-    if (!current) return;
-    const nextIndex = nextMusicIndex(current.index, current.items.length, mode(), false);
-    if (nextIndex !== null) switchTo(nextIndex);
+    musicNext();
   };
   const previous = () => {
     showControls();
-    const current = session();
-    if (!current) return;
-    const prevIndex = previousMusicIndex(current.index);
-    if (prevIndex !== null) switchTo(prevIndex);
-  };
-  const handleEnd = () => {
-    const current = session();
-    if (!current) return;
-    const nextIndex = nextMusicIndex(current.index, current.items.length, mode(), true);
-    if (nextIndex === null) {
-      paused.set(true);
-      currentTime.set(duration());
-      return;
-    }
-    if (nextIndex === current.index) {
-      // Repeat-one: re-resolve and reload the same item without touching the queue.
-      pendingSeek.set(null);
-      replayNonce.update((value) => value + 1);
-      return;
-    }
-    switchTo(nextIndex);
+    musicPrevious();
   };
   const seekTo = (value: number) => {
-    if (seekDisabled()) return;
-    if (!Number.isFinite(value) || value < 0) return;
     showControls();
-    const target = Math.max(0, Math.min(duration() > 0 ? duration() : value, value));
-    playerRef?.command("seek", target);
-    currentTime.set(target);
+    musicSeekTo(value);
   };
   const seekBy = (offset: number) => seekTo(currentTime() + offset);
   const togglePlay = () => {
-    if (controlsDisabled()) return;
     showControls();
-    paused.set(!paused());
+    musicTogglePlay();
   };
-
   const cycleQuality = () => {
     showControls();
-    const current = quality();
-    const index = MUSIC_QUALITIES.indexOf(current);
-    const nextQuality = MUSIC_QUALITIES[(index + 1) % MUSIC_QUALITIES.length];
-    pendingSeek.set(currentTime() > 0 ? currentTime() : null);
-    pendingPaused.set(paused());
-    setMusicQualityPref(nextQuality);
+    musicCycleQuality();
   };
   const cycleMode = () => {
     showControls();
-    const current = mode();
-    const index = MUSIC_PLAYBACK_MODES.indexOf(current);
-    setMusicPlaybackModePref(MUSIC_PLAYBACK_MODES[(index + 1) % MUSIC_PLAYBACK_MODES.length]);
+    musicCycleMode();
   };
   const cycleTheme = () => {
     showControls();
@@ -596,11 +421,6 @@ export function MusicPlayerPage() {
   const artist = () => item()?.item.artist ?? "";
   const album = () => item()?.item.album ?? "";
   const artwork = () => item()?.item.artwork ?? null;
-  const canPrev = () => (session()?.index ?? 0) > 0;
-  const canNext = () => {
-    const current = session();
-    return current ? nextMusicIndex(current.index, current.items.length, mode(), false) !== null : false;
-  };
 
   return (
     <Page
@@ -668,53 +488,6 @@ export function MusicPlayerPage() {
             />
           </>
         </If>
-
-        {/* Audio-only native surface: NSH skips drawing a subtree whose opacity is 0, so an
-            opacity-0 container never composes the Windows native visual and libmpv is never
-            placed/initialized. Keep a tiny visible surface instead; audio does not depend on size. */}
-        <View class="absolute bottom-0 left-0" style={{ width: 2, height: 2, pointerEvents: "none" }}>
-          <NativePlayer
-            testID="music-player-native"
-            ref={(node) => {
-              playerRef = node;
-            }}
-            media={activePlayback()?.media}
-            paused={paused()}
-            muted={muted()}
-            resizeMode="fit"
-            onLoad={() => {
-              loadedKey.set(playbackKey());
-              const restorePaused = pendingPaused();
-              pendingPaused.set(null);
-              paused.set(restorePaused ?? false);
-              error.set(null);
-              const target = pendingSeek();
-              if (target !== null) {
-                playerRef?.command("seek", target);
-                currentTime.set(target);
-                pendingSeek.set(null);
-              } else {
-                currentTime.set(0);
-              }
-              duration.set(0);
-            }}
-            onProgress={({ currentTime: time, duration: total }) => {
-              currentTime.set(time);
-              if (total > 0) duration.set(total);
-            }}
-            onEnd={handleEnd}
-            onError={({ message, code }) => {
-              const currentItem = item();
-              loadedKey.set(null);
-              if (currentItem && directMusicMedia(currentItem.item)) {
-                void fallbackToMusicSources();
-                return;
-              }
-              error.set(message ?? code ?? t("common.failed"));
-            }}
-            class="flex-1"
-          />
-        </View>
 
         <If when={!session()}>
           <View class="flex-1 items-center justify-center">
@@ -1002,11 +775,7 @@ export function MusicPlayerPage() {
                   <Button
                     label={t("common.retry")}
                     variant="primary"
-                    onPress={() => {
-                      error.set(null);
-                      fallbackAttempted.set(null);
-                      playback.refetch();
-                    }}
+                    onPress={musicRetry}
                   />
                   <Button label={t("common.back")} variant="secondary" onPress={() => nav.pop()} />
                 </View>
@@ -1060,7 +829,7 @@ export function MusicPlayerPage() {
                     {(entry, index) => (
                       <Pressable
                         onPress={() => {
-                          switchTo(index());
+                          musicSwitchTo(index());
                           showQueue.set(false);
                         }}
                         accessibilityLabel={entry().item.title}

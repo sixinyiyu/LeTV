@@ -101,6 +101,17 @@ test("a music plugin can be installed, added as a source and played with lyrics"
   expect(app.shows("标准")).toBe(true);
   expect(app.shows("顺序播放")).toBe(true);
   expect(app.shows("演示音乐")).toBe(false);
+  await app.waitUntil(() => {
+    const native = app.nativeProps("id:music-player-native");
+    const session = (native?.props as { session?: { title?: string; subtitle?: string } } | undefined)?.session;
+    return session?.title === "晴天" && session?.subtitle === "周杰伦 · 叶惠美";
+  });
+
+  // Media-session actions from the notification / lock screen drive the same player state.
+  await app.nativeEvent("id:music-player-native", "media", { action: "pause" });
+  await app.waitUntil(() => app.enabled("role:button[播放]"));
+  await app.nativeEvent("id:music-player-native", "media", { action: "play" });
+  await app.waitUntil(() => app.enabled("role:button[暂停]"));
 
   // Playing music hides the header and controls after 3s, like the video player; tapping the backdrop reveals them.
   await app.wait(3100);
@@ -134,6 +145,13 @@ test("a music plugin can be installed, added as a source and played with lyrics"
 
   await app.press("role:button[标准]");
   await app.waitFor("高品质");
+  await app.waitUntil(() => {
+    const native = app.nativeProps("id:music-player-native");
+    const media = (native?.props as { media?: { url?: string } } | undefined)?.media;
+    return media?.url === "https://music.example.com/high.mp3";
+  });
+  await app.nativeEvent("id:music-player-native", "load", {});
+  await app.waitUntil(() => app.enabled("role:button[暂停]"));
 
   await app.press("role:button[顺序播放]");
   await app.waitFor("单曲循环");
@@ -143,4 +161,19 @@ test("a music plugin can be installed, added as a source and played with lyrics"
   await app.press("role:button[播放列表]");
   await app.waitFor("1 首");
   expect(app.shows("晴天")).toBe(true);
+
+  // Leaving the player page keeps the global native player alive and shows the mini player.
+  await app.press("role:button[关闭] >> nth=0");
+  await app.waitUntil(() => app.count("role:button[关闭]") === 0);
+  await app.press("role:button[返回]");
+  await app.waitUntil(() => {
+    const native = app.nativeProps("id:music-player-native");
+    const media = (native?.props as { media?: { url?: string } } | undefined)?.media;
+    return media?.url === "https://music.example.com/high.mp3";
+  });
+
+  // The mini player opens the full immersive player again without restarting playback.
+  await app.press("role:button[打开音乐播放器：晴天]");
+  await app.waitFor("正在播放");
+  expect(app.enabled("role:button[暂停]")).toBe(true);
 });
