@@ -3,6 +3,7 @@
 import { Scroll, signal, Text, View } from "nsh";
 import type { CollectionCard, Fact, LiveChannel, Media, MusicItem, Person, Section, Tile } from "tv-native";
 import { t } from "../core/i18n";
+import { musicSession } from "../core/music/session";
 import { playbackSession } from "../core/playback/session";
 import { sectionShowsSeeAll } from "../core/plugins/section-content";
 import { AppImage } from "./AppImage";
@@ -484,9 +485,6 @@ function MediaList(props: { media: Media[]; onPress?: (media: Media) => void }) 
                   )}
                 </If>
               </View>
-              <View class="size-9 shrink-0 items-center justify-center rounded-full bg-primary">
-                <Icon name="play" size="sm" tone="on-primary" />
-              </View>
             </View>
           );
           return props.onPress ? (
@@ -764,11 +762,12 @@ function LiveTrackList(props: {
   channels: LiveChannel[];
   onPlay?: (channel: LiveChannel) => void;
 }) {
+  const phone = () => formFactor() === "phone";
   const isPlaying = (channel: LiveChannel) => playbackSession()?.mediaId === `live:${channel.name}`;
   const metaOf = (channel: LiveChannel) =>
     [channel.group?.trim(), t("home.collection.live_status")].filter(Boolean).join(" · ");
   return (
-    <View class="flex-col gap-3">
+    <View class={`flex-col ${phone() ? "gap-2" : "gap-3"}`}>
       <Each of={props.channels} key={(channel) => channel.name}>
         {(channel, index) => {
           const active = () => isPlaying(channel());
@@ -778,9 +777,11 @@ function LiveTrackList(props: {
                 "border-primary/40 bg-primary/8": active(),
                 "border-border bg-card": !active(),
               }}
-              class="flex-row items-center gap-4 rounded-(--radius) border px-4 py-3"
+              class={`flex-row items-center rounded-(--radius) border ${
+                phone() ? "gap-3 px-3 py-2.5" : "gap-4 px-4 py-3"
+              }`}
             >
-              <View class="w-7 shrink-0 items-center justify-center">
+              <View class={`${phone() ? "w-6" : "w-7"} shrink-0 items-center justify-center`}>
                 <If
                   when={active()}
                   else={
@@ -798,10 +799,21 @@ function LiveTrackList(props: {
                   )}
                 </If>
               </View>
-              <ChannelLogo name={channel().name} logo={channel().logo} size="lg" active={active()} />
+              <ChannelLogo
+                name={channel().name}
+                logo={channel().logo}
+                size={phone() ? "md" : "lg"}
+                active={active()}
+              />
               <View class="min-w-0 flex-1 flex-col gap-1">
                 <View class="flex-row items-center gap-2">
-                  <Text class="min-w-0 text-[17px] font-bold text-foreground line-clamp-1">{channel().name}</Text>
+                  <Text
+                    class={`min-w-0 ${
+                      phone() ? "text-[15px] font-semibold" : "text-[17px] font-bold"
+                    } text-foreground line-clamp-1`}
+                  >
+                    {channel().name}
+                  </Text>
                   <If when={active()}>
                     <View class="rounded-full bg-primary/15 px-2 py-0.5">
                       <Text class="text-[11px] font-bold text-primary">{t("home.collection.playing")}</Text>
@@ -813,12 +825,16 @@ function LiveTrackList(props: {
                 </If>
               </View>
               <View
-                class={`shrink-0 flex-row items-center gap-1.5 rounded-full px-4 py-2 ${
-                  active() ? "bg-primary" : "bg-primary/15"
-                }`}
+                class={`shrink-0 flex-row items-center gap-1.5 rounded-full ${
+                  phone() ? "px-3 py-1.5" : "px-4 py-2"
+                } ${active() ? "bg-primary" : "bg-primary/15"}`}
               >
                 <Icon name={active() ? "pause" : "play"} size="sm" tone={active() ? "on-primary" : "foreground"} />
-                <Text class={`text-[13px] font-bold ${active() ? "text-primary-foreground" : "text-primary"}`}>
+                <Text
+                  class={`${phone() ? "text-[12px]" : "text-[13px]"} font-bold ${
+                    active() ? "text-primary-foreground" : "text-primary"
+                  }`}
+                >
                   {active() ? t("home.collection.playing") : t("home.collection.play")}
                 </Text>
               </View>
@@ -846,29 +862,39 @@ function MusicTrackList(props: {
   onPlay?: (item: MusicItem, queue: MusicItem[], index: number) => void;
 }) {
   const playAt = (index: number) => props.onPlay?.(props.items[index], props.items, index);
+  const activeId = () => {
+    const current = musicSession();
+    return current ? current.items[current.index]?.item.id ?? null : null;
+  };
   return (
     <View class="flex-col gap-2">
-      <If when={!!props.onPlay && props.items.length > 0}>
-        <View class="flex-row items-center">
-          <Pressable
-            onPress={() => playAt(0)}
-            accessibilityLabel={t("home.collection.play_all")}
-            class="rounded-full bg-primary px-4 py-2"
-          >
-            <View class="flex-row items-center gap-1.5">
-              <Icon name="play" size="sm" tone="on-primary" />
-              <Text class="text-[13px] font-bold text-primary-foreground">{t("home.collection.play_all")}</Text>
-            </View>
-          </Pressable>
-        </View>
-      </If>
       <Each of={props.items} key={(item) => item.id}>
         {(item, index) => {
+          const active = () => activeId() === item().id;
           const body = (
-            <View class="flex-row items-center gap-3 rounded-(--radius) bg-secondary/35 px-3 py-2">
-              <Text class="w-6 shrink-0 text-center text-[12px] text-muted-foreground">
-                {String(index() + 1).padStart(2, "0")}
-              </Text>
+            <View
+              classList={{
+                "bg-primary/10": active(),
+                "bg-secondary/35": !active(),
+              }}
+              class="flex-row items-center gap-3 rounded-(--radius) px-3 py-2"
+            >
+              <View class="w-6 shrink-0 items-center justify-center">
+                <If
+                  when={active()}
+                  else={
+                    <Text class="text-center text-[12px] text-muted-foreground">
+                      {String(index() + 1).padStart(2, "0")}
+                    </Text>
+                  }
+                >
+                  <View class="h-4 flex-row items-end gap-0.5" testID={`music-track-active-${item().id}`}>
+                    <View class="w-1 rounded-full bg-primary" style={{ height: 8 }} />
+                    <View class="w-1 rounded-full bg-primary" style={{ height: 14 }} />
+                    <View class="w-1 rounded-full bg-primary" style={{ height: 10 }} />
+                  </View>
+                </If>
+              </View>
               <View class="size-11 shrink-0 overflow-hidden items-center justify-center rounded-md bg-secondary">
                 <If when={item().artwork ?? null} else={<Icon name="music" size="sm" tone="muted" />}>
                   {(src) => (
@@ -892,9 +918,6 @@ function MusicTrackList(props: {
                   <Text class="shrink-0 text-[12px] text-muted-foreground">{formatMusicDuration(seconds())}</Text>
                 )}
               </If>
-              <View class="size-8 shrink-0 items-center justify-center rounded-full bg-primary">
-                <Icon name="play" size="sm" tone="on-primary" />
-              </View>
             </View>
           );
           return props.onPlay ? (
@@ -956,10 +979,17 @@ function LiveGrid(props: { channels: LiveChannel[]; cols: number; onPress?: (cha
   );
 }
 
-function HeaderRow(props: { title: string; subtitle?: string | null; listId: string | null; onOpenList?: (listId: string, title: string) => void; showAll?: boolean }) {
+function HeaderRow(props: {
+  title: string;
+  subtitle?: string | null;
+  listId: string | null;
+  onOpenList?: (listId: string, title: string) => void;
+  showAll?: boolean;
+  onPlayAll?: () => void;
+}) {
   const openable = () => !!props.listId && !!props.onOpenList && props.showAll !== false;
   return (
-    <View class="flex-row items-center justify-between">
+    <View class="flex-row items-center justify-between gap-3">
       <View class="min-w-0 flex-1 flex-col">
         <Text class="font-bold text-foreground line-clamp-1" style={{ fontSize: rowTitleSize() }}>
           {props.title}
@@ -968,14 +998,28 @@ function HeaderRow(props: { title: string; subtitle?: string | null; listId: str
           {(subtitle) => <Text class="text-[12px] text-muted-foreground line-clamp-1">{subtitle()}</Text>}
         </If>
       </View>
-      <If when={openable()}>
-        <Pressable
-          onPress={() => props.onOpenList?.(props.listId ?? "", props.title)}
-          accessibilityLabel={t("common.see_all")}
-        >
-          <Text class="text-[13px] text-muted-foreground">{t("common.see_all")}</Text>
-        </Pressable>
-      </If>
+      <View class="shrink-0 flex-row items-center gap-3">
+        <If when={props.onPlayAll}>
+          {(playAll) => (
+            <Pressable
+              onPress={() => playAll()()}
+              accessibilityLabel={t("home.collection.play_all")}
+              class="flex-row items-center gap-1 rounded-full px-2 py-1"
+            >
+              <Icon name="play" size="sm" tone="highlight" />
+              <Text class="text-[13px] font-semibold text-primary">{t("home.collection.play_all")}</Text>
+            </Pressable>
+          )}
+        </If>
+        <If when={openable()}>
+          <Pressable
+            onPress={() => props.onOpenList?.(props.listId ?? "", props.title)}
+            accessibilityLabel={t("common.see_all")}
+          >
+            <Text class="text-[13px] text-muted-foreground">{t("common.see_all")}</Text>
+          </Pressable>
+        </If>
+      </View>
     </View>
   );
 }
@@ -1010,6 +1054,10 @@ export function SectionView(props: SectionViewProps) {
     props.section.layout === "row3" ||
     props.section.layout === "row4";
   const showsSeeAll = () => !!props.onOpenList && sectionShowsSeeAll(props.section);
+  const playAllMusic = () => {
+    if (props.section.music.length === 0) return;
+    props.onPlayMusic?.(props.section.music[0], props.section.music, 0);
+  };
 
   return (
     <View class={`flex-col ${GAP.element} ${gutterX()}`}>
@@ -1020,6 +1068,11 @@ export function SectionView(props: SectionViewProps) {
           listId={props.section.list ?? null}
           onOpenList={props.onOpenList}
           showAll={showsSeeAll()}
+          onPlayAll={
+            props.section.layout === "musiclist" && props.section.music.length > 0 && props.onPlayMusic
+              ? playAllMusic
+              : undefined
+          }
         />
       </If>
       <If

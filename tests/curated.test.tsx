@@ -782,6 +782,12 @@ test("Le优选 renders movie and music collection cards and opens their collecti
   expect(app.shows("Lydia")).toBe(true);
   expect(app.shows("播放全部")).toBe(true);
 
+  await app.press("role:button[播放全部]");
+  await app.waitFor("1 / 2");
+  await app.back();
+  await app.waitFor("歌曲列表");
+  expect(app.layout("id:music-track-active-music-one")).not.toBeNull();
+
   await app.press("Lydia");
   await app.waitFor("2 / 2");
 });
@@ -848,4 +854,72 @@ test("Le优选 renders a live collection card and plays a selected live channel 
     const media = (native?.props as { media?: { url?: string } } | undefined)?.media;
     return media?.url === "https://live.example.com/a.m3u8";
   });
+});
+
+test("Le优选 live collection fits long channel summaries and compacts rows on phones", async () => {
+  const document = {
+    schema: "letv.curated/v1",
+    name: "Le优选演示",
+    channels: [
+      {
+        id: "home",
+        title: "首页",
+        subjects: [
+          {
+            id: "demo-live-collections",
+            title: "直播合集",
+            type: "collections",
+            widgets: [
+              {
+                id: "live-collections-widget",
+                widgetType: "collections",
+                collections: [
+                  {
+                    id: "live-long",
+                    title: "长直播合集",
+                    kind: "live",
+                    itemIds: ["live-a", "live-b", "live-c", "live-d", "live-e"],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    items: [
+      { id: "live-a", kind: "live", title: "央视综合频道高清版", group: "综合频道", streams: [{ url: "https://live.example.com/a.m3u8" }] },
+      { id: "live-b", kind: "live", title: "央视财经频道高清版", group: "财经频道", streams: [{ url: "https://live.example.com/b.m3u8" }] },
+      { id: "live-c", kind: "live", title: "央视体育频道高清版", group: "体育频道", streams: [{ url: "https://live.example.com/c.m3u8" }] },
+      { id: "live-d", kind: "live", title: "央视电影频道高清版", group: "电影频道", streams: [{ url: "https://live.example.com/d.m3u8" }] },
+      { id: "live-e", kind: "live", title: "央视少儿频道高清版", group: "少儿频道", streams: [{ url: "https://live.example.com/e.m3u8" }] },
+    ],
+  };
+  const url = `${CURATED_URL}?live-collection-phone=1`;
+  const app = await open("../App.tsx", {
+    locale: "zh-CN",
+    storage: {
+      "letv.plugin-home-catalog.v1": '"curated"',
+      "letv.plugin-configs.v1": JSON.stringify({ curated: { url } }),
+    },
+    network: { [`GET ${url}`]: { body: document } },
+    width: 360,
+    height: 800,
+  });
+  await app.waitFor("直播合集");
+  await app.press("长直播合集");
+  await app.waitFor("直播频道");
+
+  const subtitle = app.layout("text:5 个直播频道 · 央视综合频道高清版 / 央视财经频道高清版 / 央视体育频道高清版 / 央视电影频道高清版");
+  expect(subtitle).not.toBeNull();
+  if (subtitle) {
+    expect(subtitle.x).toBeGreaterThanOrEqual(0);
+    expect(subtitle.x + subtitle.width).toBeLessThanOrEqual(360.5);
+  }
+
+  const firstRow = app.layout("role:button[央视综合频道高清版]");
+  expect(firstRow).not.toBeNull();
+  if (firstRow) {
+    expect(firstRow.height).toBeLessThanOrEqual(72);
+  }
 });

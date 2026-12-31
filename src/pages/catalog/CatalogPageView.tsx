@@ -197,13 +197,21 @@ export function CatalogPageView(props: CatalogPageViewProps) {
               {/* Embedded pages (opened through a titled Page) show only the metadata line; banners keep their artwork. */}
               <If when={!!props.embedded && !(current().backdrop ?? null)}>
                 <If when={current().subtitle ?? current().description ?? null}>
-                  <View class={`flex-row flex-wrap items-center gap-x-3 gap-y-1 ${gutterX()}`}>
+                  <View
+                    class={`${
+                      formFactor() === "phone"
+                        ? "flex-col items-stretch gap-1"
+                        : "flex-row flex-wrap items-center gap-x-3 gap-y-1"
+                    } ${gutterX()}`}
+                  >
                     <If when={current().subtitle ?? null}>
-                      {(subtitle) => <Text class="text-[14px] font-semibold text-primary">{subtitle()}</Text>}
+                      {(subtitle) => (
+                        <Text class="max-w-full min-w-0 text-[14px] font-semibold text-primary line-clamp-1">{subtitle()}</Text>
+                      )}
                     </If>
                     <If when={current().description ?? null}>
                       {(description) => (
-                        <Text class="text-[13px] text-muted-foreground line-clamp-1">{description()}</Text>
+                        <Text class="max-w-full min-w-0 text-[13px] text-muted-foreground line-clamp-1">{description()}</Text>
                       )}
                     </If>
                   </View>
