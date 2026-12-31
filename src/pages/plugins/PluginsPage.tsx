@@ -3,6 +3,7 @@
 import { cleanup, computed, resource, Scroll, signal, Text, View } from "nsh";
 import { AlertDialog, Input } from "nsh/base";
 import type { Capability, ConfigField, PluginManifest } from "tv-native";
+import { RemoteInputButton } from "../../components/RemoteInputButton";
 import {
   Badge,
   Button,
@@ -143,13 +144,20 @@ function ConfigFieldEditor(props: { pluginId: string; field: ConfigField }) {
             <If
               when={props.field.kind === "bool"}
               else={
-                <Input
-                  value={value()}
-                  placeholder={props.field.label}
-                  masked={props.field.kind === "secret"}
-                  onChange={({ value: next }) => set(next)}
-                  class="w-full rounded-(--radius) bg-secondary px-3 py-2 text-[14px] text-foreground"
-                />
+                <View class="flex-row items-center gap-2">
+                  <View class="min-w-0 flex-1">
+                    <Input
+                      value={value()}
+                      placeholder={props.field.label}
+                      masked={props.field.kind === "secret"}
+                      onChange={({ value: next }) => set(next)}
+                      class="w-full rounded-(--radius) bg-secondary px-3 py-2 text-[14px] text-foreground"
+                    />
+                  </View>
+                  <If when={props.field.kind !== "secret"}>
+                    <RemoteInputButton onReceived={set} />
+                  </If>
+                </View>
               }
             >
               <Button
@@ -559,15 +567,25 @@ export function PluginsPage(props: { onBack?: () => void }) {
               <GroupTitle text={t("plugins.indexes")} />
               <Card padded>
                 <View class={`flex-col ${GAP.compact}`}>
-                  <Input
-                    value={repositoryInput()}
-                    placeholder={t("plugins.repo.url_placeholder")}
-                    onChange={({ value }) => {
-                      repositoryInput.set(value);
-                      repositoryMessage.set(null);
-                    }}
-                    class="w-full rounded-(--radius) bg-secondary px-3 py-2 text-[14px] text-foreground"
-                  />
+                  <View class="flex-row items-center gap-2">
+                    <View class="min-w-0 flex-1">
+                      <Input
+                        value={repositoryInput()}
+                        placeholder={t("plugins.repo.url_placeholder")}
+                        onChange={({ value }) => {
+                          repositoryInput.set(value);
+                          repositoryMessage.set(null);
+                        }}
+                        class="w-full rounded-(--radius) bg-secondary px-3 py-2 text-[14px] text-foreground"
+                      />
+                    </View>
+                    <RemoteInputButton
+                      onReceived={(text) => {
+                        repositoryInput.set(text);
+                        repositoryMessage.set(null);
+                      }}
+                    />
+                  </View>
                   <Button label={t("plugins.repo.add")} icon="plus" variant="primary" onPress={submitRepository} />
                   <If when={repositoryMessage()}>
                     {(message) => <Text class="text-[13px] text-destructive">{message()}</Text>}

@@ -4,6 +4,7 @@
 import { computed, Scroll, signal, Text, View } from "nsh";
 import { AlertDialog, Input } from "nsh/base";
 import type { ConfigField } from "tv-native";
+import { RemoteInputButton } from "../../components/RemoteInputButton";
 import {
   Button,
   Card,
@@ -43,13 +44,20 @@ function FieldEditor(props: { pluginId: string; field: ConfigField; value: strin
           <If
             when={props.field.kind === "bool"}
             else={
-              <Input
-                value={props.value}
-                placeholder={props.field.label}
-                masked={props.field.kind === "secret"}
-                onChange={({ value }) => props.onChange(value)}
-                class="w-full rounded-(--radius) bg-secondary px-3 py-3 text-[15px] text-foreground"
-              />
+              <View class="flex-row items-center gap-2">
+                <View class="min-w-0 flex-1">
+                  <Input
+                    value={props.value}
+                    placeholder={props.field.label}
+                    masked={props.field.kind === "secret"}
+                    onChange={({ value }) => props.onChange(value)}
+                    class="w-full rounded-(--radius) bg-secondary px-3 py-3 text-[15px] text-foreground"
+                  />
+                </View>
+                <If when={props.field.kind !== "secret"}>
+                  <RemoteInputButton onReceived={props.onChange} />
+                </If>
+              </View>
             }
           >
             <Button
@@ -337,12 +345,23 @@ export function SourcesPage(props: { onBack?: () => void }) {
                 <View class={`flex-col ${GAP.compact} border-t border-border pt-3`}>
                   <Text class="text-[15px] font-semibold text-foreground">{t("sources.tvbox_title")}</Text>
                   <Text class="text-[13px] text-muted-foreground">{t("sources.tvbox_hint")}</Text>
-                  <Input
-                    value={tvboxUrl()}
-                    placeholder={t("sources.tvbox_placeholder")}
-                    onChange={({ value }) => tvboxUrl.set(value)}
-                    class="w-full rounded-(--radius) bg-secondary px-3 py-3 text-[15px] text-foreground"
-                  />
+                  <View class="flex-row items-center gap-2">
+                    <View class="min-w-0 flex-1">
+                      <Input
+                        testID="sources-tvbox-url-input"
+                        value={tvboxUrl()}
+                        placeholder={t("sources.tvbox_placeholder")}
+                        onChange={({ value }) => tvboxUrl.set(value)}
+                        class="w-full rounded-(--radius) bg-secondary px-3 py-3 text-[15px] text-foreground"
+                      />
+                    </View>
+                    <RemoteInputButton
+                      onReceived={(text) => {
+                        tvboxUrl.set(text);
+                        tvboxError.set(null);
+                      }}
+                    />
+                  </View>
                   <View class="flex-row items-center gap-2">
                     <Button
                       label={tvboxBusy() ? t("sources.tvbox_importing") : t("sources.tvbox_import")}

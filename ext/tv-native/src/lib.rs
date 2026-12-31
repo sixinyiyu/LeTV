@@ -15,6 +15,7 @@ mod domain;
 mod i18n;
 mod infrastructure;
 mod library_files;
+mod remote_input;
 mod stremio;
 #[cfg(test)]
 pub(crate) mod test_support;
@@ -26,6 +27,7 @@ pub use backup::{
     WebdavPushResult, WebdavTestResult,
 };
 pub use library_files::LibraryFiles;
+pub use remote_input::{RemoteInput, RemoteInputPoll, RemoteInputSession};
 pub use stremio::{
     Stremio, StremioAddonCatalogRequest, StremioAddonDescriptor, StremioBehaviorHints,
     StremioCatalogPage, StremioCatalogRequest, StremioCatalogSpec, StremioConfigField,
@@ -84,6 +86,7 @@ fn native(registry: &mut Registry) {
     registry.module::<Backup>();
     registry.module::<DesktopInstall>();
     registry.module::<TvBox>();
+    registry.module::<RemoteInput>();
 }
 
 /// Executes a plugin call on a worker thread in `plugin.language` with cancellation tracking.

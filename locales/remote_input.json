@@ -1,0 +1,71 @@
+{
+  "_version": 2,
+  "remote_input.open": {
+    "en": "Enter on phone",
+    "zh": "手机填写"
+  },
+  "remote_input.title": {
+    "en": "Enter on your phone",
+    "zh": "用手机填写"
+  },
+  "remote_input.hint": {
+    "en": "Scan the QR code with your phone, then enter and submit the text on the page. The TV will show it for you to confirm.",
+    "zh": "用手机扫描二维码，在打开的页面中输入并提交，内容会显示在电视上供你确认。"
+  },
+  "remote_input.waiting": {
+    "en": "Waiting for your phone…",
+    "zh": "等待手机提交…"
+  },
+  "remote_input.expired": {
+    "en": "The QR code has expired.",
+    "zh": "二维码已过期。"
+  },
+  "remote_input.failed": {
+    "en": "Could not start phone input: %{reason}",
+    "zh": "无法开启手机填写：%{reason}"
+  },
+  "remote_input.retry": {
+    "en": "New code",
+    "zh": "重新生成"
+  },
+  "remote_input.no_network": {
+    "en": "No local network connection was found. Check the TV's network and try again.",
+    "zh": "未找到局域网连接，请检查电视网络后重试。"
+  },
+  "remote_input.bad_request": {
+    "en": "Submission failed",
+    "zh": "提交失败"
+  },
+  "remote_input.phone_title": {
+    "en": "Enter on TV",
+    "zh": "填写到电视"
+  },
+  "remote_input.phone_hint": {
+    "en": "Enter or paste the text, then submit it to the TV.",
+    "zh": "输入或粘贴内容，然后提交到电视。"
+  },
+  "remote_input.phone_placeholder": {
+    "en": "Enter or paste a link here",
+    "zh": "在此输入或粘贴链接"
+  },
+  "remote_input.submit": {
+    "en": "Submit to TV",
+    "zh": "提交到电视"
+  },
+  "remote_input.submitted": {
+    "en": "Submitted to the TV",
+    "zh": "已提交到电视"
+  },
+  "remote_input.submitted_hint": {
+    "en": "Go back to the TV to confirm. You can close this page.",
+    "zh": "请回到电视确认，你可以关闭此页面。"
+  },
+  "remote_input.empty": {
+    "en": "The text cannot be empty.",
+    "zh": "内容不能为空。"
+  },
+  "remote_input.too_large": {
+    "en": "The text is too long; it must not exceed 1 MB.",
+    "zh": "内容过长，不能超过 1 MB。"
+  }
+}

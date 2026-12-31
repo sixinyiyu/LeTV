@@ -3,6 +3,7 @@
 import { computed, Scroll, signal, Text, View } from "nsh";
 import { AlertDialog, Input } from "nsh/base";
 import type { ConfigField } from "tv-native";
+import { RemoteInputButton } from "../../components/RemoteInputButton";
 import {
   Button,
   Card,
@@ -69,13 +70,20 @@ function FieldEditor(props: { field: ConfigField; value: string; onChange: (next
           <If
             when={props.field.kind === "bool"}
             else={
-              <Input
-                value={props.value}
-                placeholder={props.field.label}
-                masked={props.field.kind === "secret"}
-                onChange={({ value }) => props.onChange(value)}
-                class="w-full rounded-(--radius) bg-secondary px-3 py-3 text-[15px] text-foreground"
-              />
+              <View class="flex-row items-center gap-2">
+                <View class="min-w-0 flex-1">
+                  <Input
+                    value={props.value}
+                    placeholder={props.field.label}
+                    masked={props.field.kind === "secret"}
+                    onChange={({ value }) => props.onChange(value)}
+                    class="w-full rounded-(--radius) bg-secondary px-3 py-3 text-[15px] text-foreground"
+                  />
+                </View>
+                <If when={props.field.kind !== "secret"}>
+                  <RemoteInputButton onReceived={props.onChange} />
+                </If>
+              </View>
             }
           >
             <Button
@@ -402,15 +410,25 @@ export function MusicSourcesPage(props: { onBack?: () => void }) {
             <Card padded>
               <View class={`flex-col ${GAP.element}`}>
                 <Text class="text-[13px] text-muted-foreground">{t("music.source_hint")}</Text>
-                <Input
-                  value={address()}
-                  placeholder={t("music.source_placeholder")}
-                  onChange={({ value }) => {
-                    address.set(value);
-                    aggregateResult.set(null);
-                  }}
-                  class="w-full rounded-(--radius) bg-secondary px-3 py-3 text-[15px] text-foreground"
-                />
+                <View class="flex-row items-center gap-2">
+                  <View class="min-w-0 flex-1">
+                    <Input
+                      value={address()}
+                      placeholder={t("music.source_placeholder")}
+                      onChange={({ value }) => {
+                        address.set(value);
+                        aggregateResult.set(null);
+                      }}
+                      class="w-full rounded-(--radius) bg-secondary px-3 py-3 text-[15px] text-foreground"
+                    />
+                  </View>
+                  <RemoteInputButton
+                    onReceived={(text) => {
+                      address.set(text);
+                      aggregateResult.set(null);
+                    }}
+                  />
+                </View>
                 <View class="flex-row items-center gap-2">
                   <Button
                     label={testing() ? t("music.parsing") : t("music.parse_import")}
