@@ -172,6 +172,10 @@
     "en": "Playback position",
     "zh": "播放进度"
   },
+  "music.toggle_controls": {
+    "en": "Show or hide playback controls",
+    "zh": "显示或隐藏播放控制"
+  },
   "music.now_playing": {
     "en": "Now playing",
     "zh": "正在播放"
@@ -267,6 +271,30 @@
   "music.mode_shuffle": {
     "en": "Shuffle",
     "zh": "随机播放"
+  },
+  "music.theme": {
+    "en": "Player theme",
+    "zh": "播放器主题"
+  },
+  "music.theme_hint": {
+    "en": "Background style of the music player",
+    "zh": "音乐播放界面的背景主题"
+  },
+  "music.theme_ambient": {
+    "en": "Cover ambience",
+    "zh": "封面氛围"
+  },
+  "music.theme_dark": {
+    "en": "Dark",
+    "zh": "深色"
+  },
+  "music.theme_light": {
+    "en": "Light",
+    "zh": "浅色"
+  },
+  "music.theme_button": {
+    "en": "Player theme: %{theme}",
+    "zh": "播放器主题：%{theme}"
   },
   "music.online_lyrics": {
     "en": "Online lyrics fallback",

@@ -31,7 +31,7 @@ import { MusicSourcesPage } from "../music/MusicSourcesPage";
 import { PluginsPage } from "../plugins/PluginsPage";
 import { playbackSources } from "../../core/sources";
 import { liveSources } from "../../core/live";
-import { musicSources } from "../../core/music";
+import { musicPlayerThemePref, musicSources, setMusicPlayerThemePref, type MusicPlayerTheme } from "../../core/music";
 import { favoriteItems } from "../../core/library/favorites";
 
 const tvModes = (): readonly { id: TvModePref; label: string }[] => [
@@ -44,6 +44,12 @@ const languages = (): readonly { id: LanguagePref; label: string }[] => [
   { id: "", label: t("language.system") },
   { id: "zh", label: t("language.name.zh") },
   { id: "en", label: t("language.name.en") },
+];
+
+const musicThemes = (): readonly { id: MusicPlayerTheme; label: string }[] => [
+  { id: "ambient", label: t("music.theme_ambient") },
+  { id: "dark", label: t("music.theme_dark") },
+  { id: "light", label: t("music.theme_light") },
 ];
 
 function ChoiceButtons<T extends string>(props: {
@@ -133,6 +139,15 @@ function PhoneSettings(props: {
           <View class="flex-col gap-1">
             <Text class="text-[14px] font-semibold text-foreground">{t("language.title")}</Text>
             <ChoiceButtons value={languagePref()} choices={languages()} onChoose={setLanguagePref} />
+          </View>
+          <View class="flex-col gap-1">
+            <Text class="text-[14px] font-semibold text-foreground">{t("music.theme")}</Text>
+            <Text class="text-[12px] text-muted-foreground">{t("music.theme_hint")}</Text>
+            <ChoiceButtons
+              value={musicPlayerThemePref()}
+              choices={musicThemes()}
+              onChoose={setMusicPlayerThemePref}
+            />
           </View>
         </View>
       </Card>
@@ -273,6 +288,13 @@ function SettingsRoot(props: {
                     </SettingRow>
                     <SettingRow title={t("language.title")} hint={t("settings.language_hint")}>
                       <ChoiceButtons value={languagePref()} choices={languages()} onChoose={setLanguagePref} />
+                    </SettingRow>
+                    <SettingRow title={t("music.theme")} hint={t("music.theme_hint")}>
+                      <ChoiceButtons
+                        value={musicPlayerThemePref()}
+                        choices={musicThemes()}
+                        onChoose={setMusicPlayerThemePref}
+                      />
                     </SettingRow>
                     <EntryRow
                       title={t("settings.home_channels")}

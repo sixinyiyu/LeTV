@@ -14,7 +14,7 @@
 
 # LeTV
 
-基于 [Native Shell（NSH）](https://github.com/longbridge/nsh) **0.12.0**（TSX + nshm Rust，mixed 模式）的跨端媒体应用，面向手机、平板、桌面与 TV，提供插件化资源集、影视源、直播源、音乐源、网页解析、主题与多平台播放能力。
+基于 [Native Shell（NSH）](https://github.com/longbridge/nsh) **0.12.0**（TSX + nshm Rust，mixed 模式）的跨端媒体应用，面向 Android / Android TV / Windows，提供插件化资源集、影视源、直播源、音乐源、网页解析、主题与多平台播放能力；~~macOS / iOS 多媒体播放~~暂不支持。
 
 ## 功能概览
 
@@ -22,7 +22,7 @@
 - **资源集与首页**：豆瓣、TMDB、苹果 CMS、Le优选等资源集；首页按 `Section[]` 动态渲染多种布局。
 - **播放与媒体库**：统一播放器、详情页、剧集与线路匹配、收藏、播放历史、下载与投屏。
 - **直播与音乐**：M3U / IPTV 直播源解析，音乐搜索、播放、歌词与榜单。
-- **多端适配**：手机 / 平板 / 桌面 / TV 布局，TV 端支持遥控器 D-pad 操作。
+- **多端适配**：Android 手机 / 平板、Windows 桌面与 Android TV 布局，TV 端支持遥控器 D-pad 操作；~~macOS / iOS 多媒体播放~~暂不支持。
 
 ## 项目文档
 

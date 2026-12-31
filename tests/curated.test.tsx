@@ -304,8 +304,13 @@ test("Le优选 falls back to a configured music source when a direct music URL f
   expect(app.shows("演示音乐")).toBe(false);
 
   await app.nativeEvent("id:music-player-native", "error", { message: "boom" });
-  await app.waitFor("演示音乐");
+  await app.waitUntil(() => {
+    const native = app.nativeProps("id:music-player-native");
+    const media = (native?.props as { media?: { url?: string } } | undefined)?.media;
+    return media?.url === "https://music.example.com/source.mp3";
+  });
   expect(app.shows("Dancing Queen")).toBe(true);
+  expect(app.shows("演示音乐")).toBe(false);
 });
 
 test("Le优选 shows name initials for cast without avatars and live channels without logos", async () => {

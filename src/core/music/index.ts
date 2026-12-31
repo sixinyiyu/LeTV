@@ -35,14 +35,18 @@ export {
 } from "./store";
 export {
   MUSIC_ONLINE_LYRICS_STORAGE_KEY,
+  MUSIC_PLAYER_THEMES,
   MUSIC_PLAYBACK_MODES,
   MUSIC_QUALITIES,
   musicPlaybackModePref,
+  musicPlayerThemePref,
   musicQualityPref,
   onlineLyricsPref,
   setMusicPlaybackModePref,
+  setMusicPlayerThemePref,
   setMusicQualityPref,
   setOnlineLyricsPref,
+  type MusicPlayerTheme,
   type MusicPlaybackMode,
   type MusicQuality,
 } from "./prefs";

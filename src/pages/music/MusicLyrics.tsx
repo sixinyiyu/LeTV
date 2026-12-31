@@ -19,6 +19,7 @@ function LyricLineText(props: {
   large?: boolean;
   center?: boolean;
   compact?: boolean;
+  light?: boolean;
 }) {
   const line = () => props.line;
   const words = () => line()?.words ?? [];
@@ -29,8 +30,8 @@ function LyricLineText(props: {
     return "text-[20px] leading-8 font-semibold";
   };
   const base = () => {
-    if (!props.active) return `${size()} text-scrim-foreground/35`;
-    return `${size()} text-scrim-foreground`;
+    if (!props.active) return `${size()} ${props.light ? "text-muted-foreground" : "text-scrim-foreground/35"}`;
+    return `${size()} ${props.light ? "text-foreground" : "text-scrim-foreground"}`;
   };
   return (
     <If
@@ -42,7 +43,13 @@ function LyricLineText(props: {
           {(word, index) => (
             <Text
               class={`${size()} ${
-                !props.active || index() > activeWord() ? "text-scrim-foreground/35" : "text-scrim-foreground"
+                !props.active || index() > activeWord()
+                  ? props.light
+                    ? "text-muted-foreground"
+                    : "text-scrim-foreground/35"
+                  : props.light
+                    ? "text-foreground"
+                    : "text-scrim-foreground"
               }`}
               style={transition("color", "snap")}
             >
@@ -62,6 +69,7 @@ export function MusicLyricsPanel(props: {
   origin: "plugin" | "lrclib" | null;
   time: number;
   onSeek: (seconds: number) => void;
+  light?: boolean;
 }) {
   const lines = () => props.lyrics?.lines ?? [];
   const synced = () => props.lyrics?.synced ?? false;
@@ -78,22 +86,38 @@ export function MusicLyricsPanel(props: {
   return (
     <View class="min-h-0 flex-1 flex-col">
       <View class="flex-row items-center justify-between px-1 pb-2">
-        <Text class="text-[15px] font-semibold text-scrim-foreground/80">{t("music.lyrics")}</Text>
+        <Text
+          class={`text-[15px] font-semibold ${
+            props.light ? "text-foreground" : "text-scrim-foreground/80"
+          }`}
+        >
+          {t("music.lyrics")}
+        </Text>
         <If when={props.origin === "lrclib"}>
-          <Text class="text-[11px] text-scrim-foreground/35">{t("music.lyrics_lrclib")}</Text>
+          <Text class={`text-[11px] ${props.light ? "text-muted-foreground" : "text-scrim-foreground/35"}`}>
+            {t("music.lyrics_lrclib")}
+          </Text>
         </If>
       </View>
 
       <If when={props.loading && lines().length === 0}>
         <View class="flex-1 items-center justify-center gap-2">
-          <Spinner size="sm" tone="on-scrim" />
-          <Text class="text-[13px] text-scrim-foreground/45">{t("music.lyrics_loading")}</Text>
+          <Spinner size="sm" tone={props.light ? "foreground" : "on-scrim"} />
+          <Text class={`text-[13px] ${props.light ? "text-muted-foreground" : "text-scrim-foreground/45"}`}>
+            {t("music.lyrics_loading")}
+          </Text>
         </View>
       </If>
 
       <If when={!props.loading && lines().length === 0}>
         <View class="flex-1 items-center justify-center px-6">
-          <Text class="text-center text-[14px] text-scrim-foreground/40">{t("music.lyrics_empty")}</Text>
+          <Text
+            class={`text-center text-[14px] ${
+              props.light ? "text-muted-foreground" : "text-scrim-foreground/40"
+            }`}
+          >
+            {t("music.lyrics_empty")}
+          </Text>
         </View>
       </If>
 
@@ -119,12 +143,18 @@ export function MusicLyricsPanel(props: {
                 class="rounded-xl px-3 py-1.5"
               >
                 <View class="flex-col gap-0.5">
-                  <LyricLineText line={line()} time={props.time} active={active()} />
+                  <LyricLineText line={line()} time={props.time} active={active()} light={props.light} />
                   <If when={line().translation ?? null}>
                     {(translation) => (
                       <Text
                         class={`text-[13px] leading-5 ${
-                          active() ? "text-scrim-foreground/70" : "text-scrim-foreground/30"
+                          props.light
+                            ? active()
+                              ? "text-muted-foreground"
+                              : "text-muted-foreground/70"
+                            : active()
+                              ? "text-scrim-foreground/70"
+                              : "text-scrim-foreground/30"
                         }`}
                       >
                         {translation()}
@@ -147,6 +177,7 @@ export function ImmersiveLyrics(props: {
   lyrics: ParsedLyrics | null;
   time: number;
   compact: boolean;
+  light?: boolean;
 }) {
   const lines = () => props.lyrics?.lines ?? [];
   const synced = () => props.lyrics?.synced ?? false;
@@ -164,12 +195,20 @@ export function ImmersiveLyrics(props: {
     <View class="flex-1 items-center justify-center px-8">
       <If when={props.loading && lines().length === 0}>
         <View class="items-center gap-3">
-          <Spinner size="lg" tone="on-scrim" />
-          <Text class="text-[15px] text-scrim-foreground/45">{t("music.lyrics_loading")}</Text>
+          <Spinner size="lg" tone={props.light ? "foreground" : "on-scrim"} />
+          <Text class={`text-[15px] ${props.light ? "text-muted-foreground" : "text-scrim-foreground/45"}`}>
+            {t("music.lyrics_loading")}
+          </Text>
         </View>
       </If>
       <If when={!props.loading && lines().length === 0}>
-        <Text class="text-center text-[16px] text-scrim-foreground/40">{t("music.lyrics_empty")}</Text>
+        <Text
+          class={`text-center text-[16px] ${
+            props.light ? "text-muted-foreground" : "text-scrim-foreground/40"
+          }`}
+        >
+          {t("music.lyrics_empty")}
+        </Text>
       </If>
       <If when={visible().length > 0}>
         <View class="w-full max-w-[1100px] flex-col items-center gap-6">
@@ -186,10 +225,17 @@ export function ImmersiveLyrics(props: {
                     large={current()}
                     center
                     compact={props.compact}
+                    light={props.light}
                   />
                   <If when={(current() || upcoming()) && entry().line.translation ? entry().line.translation : null}>
                     {(translation) => (
-                      <Text class="text-center text-[16px] leading-6 text-scrim-foreground/65">{translation()}</Text>
+                      <Text
+                        class={`text-center text-[16px] leading-6 ${
+                          props.light ? "text-muted-foreground" : "text-scrim-foreground/65"
+                        }`}
+                      >
+                        {translation()}
+                      </Text>
                     )}
                   </If>
                 </View>

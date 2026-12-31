@@ -56,7 +56,7 @@ const NETWORK = {
 };
 
 test("a music plugin can be installed, added as a source and played with lyrics", async () => {
-  const app = await open("../App.tsx", { locale: "zh-CN", network: NETWORK, width: 1200, height: 1800 });
+  const app = await open("../App.tsx", { locale: "zh-CN", clock: {}, network: NETWORK, width: 1200, height: 1800 });
   await app.waitFor("首页");
   await app.press("role:tab[设置]");
   await app.waitFor("设置");
@@ -100,10 +100,35 @@ test("a music plugin can be installed, added as a source and played with lyrics"
   await app.waitUntil(() => app.enabled("role:button[暂停]"));
   expect(app.shows("标准")).toBe(true);
   expect(app.shows("顺序播放")).toBe(true);
+  expect(app.shows("演示音乐")).toBe(false);
+
+  // Playing music hides the header and controls after 3s, like the video player; tapping the backdrop reveals them.
+  await app.wait(3100);
+  expect(app.shows("正在播放")).toBe(false);
+  expect(app.shows("标准")).toBe(false);
+  await app.press("role:button[显示或隐藏播放控制]");
+  await app.waitFor("正在播放");
+  expect(app.shows("标准")).toBe(true);
+
+  // The player theme cycles between cover ambience, dark and light and keeps playing.
+  expect(app.shows("播放器主题：封面氛围")).toBe(true);
+  await app.press("role:button[播放器主题：封面氛围]");
+  await app.waitFor("播放器主题：深色");
+  await app.press("role:button[播放器主题：深色]");
+  await app.waitFor("播放器主题：浅色");
+  expect(app.shows("故事的小黄花")).toBe(true);
+  expect(app.shows("标准")).toBe(true);
+  await app.press("role:button[播放器主题：浅色]");
+  await app.waitFor("播放器主题：封面氛围");
 
   await app.press("role:button[全屏]");
   await app.waitFor("退出全屏");
   expect(app.shows("故事的小黄花")).toBe(true);
+  await app.wait(3100);
+  expect(app.shows("退出全屏")).toBe(false);
+  expect(app.shows("标准")).toBe(false);
+  await app.press("role:button[显示或隐藏播放控制]");
+  await app.waitFor("退出全屏");
   await app.press("role:button[退出全屏] >> nth=0");
   await app.waitFor("正在播放");
 

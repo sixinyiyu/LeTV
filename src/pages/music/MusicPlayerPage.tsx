@@ -1,6 +1,6 @@
 // 音频播放页: native audio playback with an ambient cover backdrop, synced/word-level lyrics,
 // an immersive full-screen lyric stage, playback modes, quality selection and a queue drawer.
-import { computed, List, resource, signal, Text, untracked, View, type NativeComponentRef } from "nsh";
+import { computed, effect, List, resource, signal, Text, untracked, View, type KeyEvent, type NativeComponentRef } from "nsh";
 import { Slider } from "nsh/base";
 import type { PlayMedia } from "tv-player";
 import { AppImage } from "../../components/AppImage";
@@ -28,6 +28,7 @@ import {
   musicSources,
   musicPluginOf,
   musicPlaybackModePref,
+  musicPlayerThemePref,
   musicQualityPref,
   nextMusicIndex,
   onlineLyricsPref,
@@ -35,8 +36,10 @@ import {
   previousMusicIndex,
   resolveMusicLyrics,
   setMusicPlaybackModePref,
+  setMusicPlayerThemePref,
   setMusicQualityPref,
   type MusicPlaybackMode,
+  type MusicPlayerTheme,
   type MusicQuality,
 } from "../../core/music";
 import { directMusicMedia } from "../../core/music/direct";
@@ -44,6 +47,8 @@ import { musicSession, selectMusicIndex, startMusicPlayback, type MusicPlayItem 
 import { listPlugins } from "../../core/plugins";
 import { nav } from "../../router";
 import { ImmersiveLyrics, MusicLyricsPanel } from "./MusicLyrics";
+
+const CONTROLS_HIDE_DELAY_MS = 3000;
 
 function formatTime(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return "00:00";
@@ -86,12 +91,36 @@ function modeIcon(mode: MusicPlaybackMode): IconName {
   return "repeat";
 }
 
-function Artwork(props: { src: string | null; large?: boolean }) {
+function themeLabel(theme: MusicPlayerTheme): string {
+  switch (theme) {
+    case "dark":
+      return t("music.theme_dark");
+    case "light":
+      return t("music.theme_light");
+    default:
+      return t("music.theme_ambient");
+  }
+}
+
+function nextTheme(theme: MusicPlayerTheme): MusicPlayerTheme {
+  if (theme === "ambient") return "dark";
+  if (theme === "dark") return "light";
+  return "ambient";
+}
+
+function Artwork(props: { src: string | null; large?: boolean; light?: boolean }) {
   return (
     <View
-      class={`${props.large ? "size-[260px]" : "size-[168px]"} items-center justify-center overflow-hidden rounded-2xl bg-scrim-foreground/10`}
+      class={`${props.large ? "size-[260px]" : "size-[168px]"} items-center justify-center overflow-hidden rounded-2xl ${
+        props.light ? "bg-secondary" : "bg-scrim-foreground/10"
+      }`}
     >
-      <If when={props.src} else={<Text class="text-[64px] text-scrim-foreground/25">♪</Text>}>
+      <If
+        when={props.src}
+        else={
+          <Text class={`text-[64px] ${props.light ? "text-muted-foreground" : "text-scrim-foreground/25"}`}>♪</Text>
+        }
+      >
         {(src) => (
           <AppImage
             src={src()}
@@ -104,34 +133,49 @@ function Artwork(props: { src: string | null; large?: boolean }) {
   );
 }
 
-function TrackMeta(props: { title: string; artist: string; album: string; sourceName: string; large?: boolean }) {
+function TrackMeta(props: { title: string; artist: string; album: string; large?: boolean; light?: boolean }) {
   return (
     <View class="w-full flex-col items-center gap-1 px-2">
       <Text
-        class={`${props.large ? "text-[28px]" : "text-[21px]"} font-bold text-scrim-foreground text-center line-clamp-2`}
+        class={`${props.large ? "text-[28px]" : "text-[21px]"} font-bold ${
+          props.light ? "text-foreground" : "text-scrim-foreground"
+        } text-center line-clamp-2`}
       >
         {props.title}
       </Text>
       <If when={props.artist}>
         {(artist) => (
-          <Text class={`${props.large ? "text-[16px]" : "text-[14px]"} text-scrim-foreground/65 text-center line-clamp-1`}>
+          <Text
+            class={`${props.large ? "text-[16px]" : "text-[14px]"} ${
+              props.light ? "text-muted-foreground" : "text-scrim-foreground/65"
+            } text-center line-clamp-1`}
+          >
             {artist()}
           </Text>
         )}
       </If>
       <If when={props.album}>
         {(album) => (
-          <Text class="text-[12px] text-scrim-foreground/40 text-center line-clamp-1">{album()}</Text>
+          <Text
+            class={`text-[12px] ${
+              props.light ? "text-muted-foreground" : "text-scrim-foreground/40"
+            } text-center line-clamp-1`}
+          >
+            {album()}
+          </Text>
         )}
-      </If>
-      <If when={props.sourceName}>
-        {(name) => <Text class="text-[12px] text-scrim-foreground/35 text-center line-clamp-1">{name()}</Text>}
       </If>
     </View>
   );
 }
 
-function ProgressBar(props: { time: number; duration: number; disabled?: boolean; onSeek: (seconds: number) => void }) {
+function ProgressBar(props: {
+  time: number;
+  duration: number;
+  disabled?: boolean;
+  onSeek: (seconds: number) => void;
+  light?: boolean;
+}) {
   const max = () => (props.duration > 0 ? props.duration : 1);
   const value = () => Math.min(props.time, max());
   return (
@@ -147,16 +191,22 @@ function ProgressBar(props: { time: number; duration: number; disabled?: boolean
         }}
         accessibilityLabel={t("music.progress")}
         trackClass="h-6 justify-center"
-        indicatorClass="h-1.5 rounded-full bg-scrim-foreground/25"
+        indicatorClass={`h-1.5 rounded-full ${props.light ? "bg-foreground/15" : "bg-scrim-foreground/25"}`}
         rangeClass="rounded-full bg-primary"
-        thumbClass="size-4 rounded-full bg-scrim-foreground"
+        thumbClass={`size-4 rounded-full ${props.light ? "bg-foreground" : "bg-scrim-foreground"}`}
         class="w-full"
       />
       <View class="flex-row items-center justify-between">
-        <Text class="text-[12px] text-scrim-foreground/55" style={{ fontVariant: ["tabular-nums"] }}>
+        <Text
+          class={`text-[12px] ${props.light ? "text-muted-foreground" : "text-scrim-foreground/55"}`}
+          style={{ fontVariant: ["tabular-nums"] }}
+        >
           {formatTime(props.time)}
         </Text>
-        <Text class="text-[12px] text-scrim-foreground/55" style={{ fontVariant: ["tabular-nums"] }}>
+        <Text
+          class={`text-[12px] ${props.light ? "text-muted-foreground" : "text-scrim-foreground/55"}`}
+          style={{ fontVariant: ["tabular-nums"] }}
+        >
           {formatTime(props.duration)}
         </Text>
       </View>
@@ -175,13 +225,14 @@ function Transport(props: {
   onNext: () => void;
   onToggle: () => void;
   onSeekBy: (seconds: number) => void;
+  light?: boolean;
 }) {
   return (
     <View class="flex-row items-center justify-center gap-2">
       <IconButton
         icon="skip-back"
         label={t("music.previous")}
-        variant="scrim"
+        variant={props.light ? "secondary" : "scrim"}
         size={props.compact ? "sm" : "md"}
         disabled={props.disabled || !props.canPrev}
         onPress={props.onPrev}
@@ -213,7 +264,7 @@ function Transport(props: {
       <IconButton
         icon="skip-forward"
         label={t("music.next")}
-        variant="scrim"
+        variant={props.light ? "secondary" : "scrim"}
         size={props.compact ? "sm" : "md"}
         disabled={props.disabled || !props.canNext}
         onPress={props.onNext}
@@ -231,10 +282,15 @@ export function MusicPlayerPage() {
   const wide = () => wideLayout();
   const quality = () => musicQualityPref();
   const mode = () => musicPlaybackModePref();
+  const theme = () => musicPlayerThemePref();
+  const ambient = () => theme() === "ambient";
+  const light = () => theme() === "light";
   const onlineLyrics = () => onlineLyricsPref();
 
   const immersive = signal(false);
   const showQueue = signal(false);
+  const controlsVisible = signal(true);
+  let controlsTimer: ReturnType<typeof setTimeout> | null = null;
   const replayNonce = signal(0);
   const pendingSeek = signal<number | null>(null);
   const pendingPaused = signal<boolean | null>(null);
@@ -356,6 +412,52 @@ export function MusicPlayerPage() {
   };
   const controlsDisabled = () => !activePlayback() || !loaded() || fallbackBusy() || playbackError() !== null;
   const seekDisabled = () => controlsDisabled() || duration() <= 0;
+  /** Controls stay pinned while the music is not actively playing or the user is interacting with a panel. */
+  const controlsPinned = () =>
+    !session() || !loaded() || paused() || fallbackBusy() || playbackLoading() || playbackError() !== null || showQueue();
+  const controlsShown = () => controlsVisible() || controlsPinned();
+  const clearControlsTimer = () => {
+    if (controlsTimer !== null) {
+      clearTimeout(controlsTimer);
+      controlsTimer = null;
+    }
+  };
+  const scheduleControlsHide = () => {
+    clearControlsTimer();
+    if (controlsPinned()) return;
+    controlsTimer = setTimeout(() => {
+      controlsTimer = null;
+      if (!controlsPinned()) controlsVisible.set(false);
+    }, CONTROLS_HIDE_DELAY_MS);
+  };
+  const showControls = () => {
+    if (!controlsVisible()) controlsVisible.set(true);
+    scheduleControlsHide();
+  };
+  const toggleControls = () => {
+    if (controlsPinned()) return;
+    if (controlsShown()) {
+      clearControlsTimer();
+      controlsVisible.set(false);
+    } else {
+      showControls();
+    }
+  };
+  const handleKeyDown = (e: KeyEvent) => {
+    // TV remotes usually have a menu key (Android KEYCODE_MENU arrives as
+    // ContextMenu): use it to toggle the controls instead of only revealing them.
+    if (e.key === "ContextMenu" || e.key === "Menu") {
+      toggleControls();
+      return;
+    }
+    showControls();
+  };
+  effect(() => {
+    // Re-arm or cancel auto-hide when playback state changes (pause, loading, error, queue, track).
+    controlsPinned();
+    scheduleControlsHide();
+    return clearControlsTimer;
+  });
 
   const switchTo = (index: number) => {
     pendingSeek.set(null);
@@ -425,12 +527,14 @@ export function MusicPlayerPage() {
   };
 
   const next = () => {
+    showControls();
     const current = session();
     if (!current) return;
     const nextIndex = nextMusicIndex(current.index, current.items.length, mode(), false);
     if (nextIndex !== null) switchTo(nextIndex);
   };
   const previous = () => {
+    showControls();
     const current = session();
     if (!current) return;
     const prevIndex = previousMusicIndex(current.index);
@@ -456,6 +560,7 @@ export function MusicPlayerPage() {
   const seekTo = (value: number) => {
     if (seekDisabled()) return;
     if (!Number.isFinite(value) || value < 0) return;
+    showControls();
     const target = Math.max(0, Math.min(duration() > 0 ? duration() : value, value));
     playerRef?.command("seek", target);
     currentTime.set(target);
@@ -463,10 +568,12 @@ export function MusicPlayerPage() {
   const seekBy = (offset: number) => seekTo(currentTime() + offset);
   const togglePlay = () => {
     if (controlsDisabled()) return;
+    showControls();
     paused.set(!paused());
   };
 
   const cycleQuality = () => {
+    showControls();
     const current = quality();
     const index = MUSIC_QUALITIES.indexOf(current);
     const nextQuality = MUSIC_QUALITIES[(index + 1) % MUSIC_QUALITIES.length];
@@ -475,15 +582,19 @@ export function MusicPlayerPage() {
     setMusicQualityPref(nextQuality);
   };
   const cycleMode = () => {
+    showControls();
     const current = mode();
     const index = MUSIC_PLAYBACK_MODES.indexOf(current);
     setMusicPlaybackModePref(MUSIC_PLAYBACK_MODES[(index + 1) % MUSIC_PLAYBACK_MODES.length]);
+  };
+  const cycleTheme = () => {
+    showControls();
+    setMusicPlayerThemePref(nextTheme(theme()));
   };
 
   const title = () => item()?.item.title ?? session()?.title ?? "";
   const artist = () => item()?.item.artist ?? "";
   const album = () => item()?.item.album ?? "";
-  const sourceName = () => item()?.sourceName ?? "";
   const artwork = () => item()?.item.artwork ?? null;
   const canPrev = () => (session()?.index ?? 0) > 0;
   const canNext = () => {
@@ -507,9 +618,20 @@ export function MusicPlayerPage() {
         }
       }}
     >
-      <View class="flex-1 flex-col bg-player overflow-hidden">
-        {/* Full-bleed blurred cover gives each track its own ambient color without hardcoding one. */}
-        <If when={artwork()}>
+      <View
+        testID="music-player"
+        class={`flex-1 flex-col overflow-hidden ${light() ? "bg-background" : "bg-player"}`}
+        onMouseEnter={() => showControls()}
+        onMouseMove={() => showControls()}
+        onKeyDown={handleKeyDown}
+      >
+        <Pressable
+          accessibilityLabel={t("music.toggle_controls")}
+          class="flex-1 flex-col"
+          onPress={toggleControls}
+        >
+        {/* Ambient theme: a full-bleed blurred cover gives each track its own color. */}
+        <If when={ambient() ? artwork() : null}>
           {(src) => (
             <View class="absolute inset-0 overflow-hidden" style={{ pointerEvents: "none" }}>
               <AppImage
@@ -526,22 +648,26 @@ export function MusicPlayerPage() {
             </View>
           )}
         </If>
-        <View
-          class="absolute inset-0"
-          style={{
-            backgroundImage:
-              "linear-gradient(180deg, rgba(0,0,0,0.52) 0%, rgba(0,0,0,0.26) 40%, rgba(0,0,0,0.88) 100%)",
-            pointerEvents: "none",
-          }}
-        />
-        <View
-          class="absolute inset-0"
-          style={{
-            backgroundImage:
-              "linear-gradient(90deg, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.06) 55%, rgba(0,0,0,0.42) 100%)",
-            pointerEvents: "none",
-          }}
-        />
+        <If when={ambient()}>
+          <>
+            <View
+              class="absolute inset-0"
+              style={{
+                backgroundImage:
+                  "linear-gradient(180deg, rgba(0,0,0,0.52) 0%, rgba(0,0,0,0.26) 40%, rgba(0,0,0,0.88) 100%)",
+                pointerEvents: "none",
+              }}
+            />
+            <View
+              class="absolute inset-0"
+              style={{
+                backgroundImage:
+                  "linear-gradient(90deg, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.06) 55%, rgba(0,0,0,0.42) 100%)",
+                pointerEvents: "none",
+              }}
+            />
+          </>
+        </If>
 
         {/* Audio-only native surface: NSH skips drawing a subtree whose opacity is 0, so an
             opacity-0 container never composes the Windows native visual and libmpv is never
@@ -601,62 +727,77 @@ export function MusicPlayerPage() {
         <If when={session() !== null}>
           {() => (
             <>
-              <View
-                class={`flex-row items-center justify-between gap-3 ${gutterX()} ${wide() ? "pt-5 pb-2" : "pt-4 pb-1"}`}
-              >
-                <View class="min-w-0 flex-1 flex-row items-center gap-2">
-                  <IconButton
-                    icon={immersive() ? "fullscreen-exit" : "back"}
-                    label={immersive() ? t("music.exit_fullscreen") : t("common.back")}
-                    variant="scrim"
-                    size={wide() ? "md" : "sm"}
-                    onPress={() => {
-                      if (immersive()) immersive.set(false);
-                      else nav.pop();
-                    }}
-                  />
-                  <View class="min-w-0 flex-1 flex-col">
-                    <If when={immersive()}>
-                      <Text class="text-[15px] font-semibold text-scrim-foreground/85 line-clamp-1">
-                        {title()}
-                        {artist() ? ` · ${artist()}` : ""}
-                      </Text>
-                      <Text class="text-[11px] text-scrim-foreground/40 line-clamp-1">{sourceName()}</Text>
-                    </If>
-                    <If when={!immersive()}>
-                      <Text class={`${wide() ? "text-[20px]" : "text-[17px]"} font-bold text-scrim-foreground line-clamp-1`}>
-                        {t("music.now_playing")}
-                      </Text>
-                      <If when={sourceName()}>
-                        {(name) => (
-                          <Text class="text-[12px] text-scrim-foreground/45 line-clamp-1">{name()}</Text>
-                        )}
+              <If when={controlsShown()}>
+                <View
+                  class={`flex-row items-center justify-between gap-3 ${gutterX()} ${wide() ? "pt-5 pb-2" : "pt-4 pb-1"}`}
+                >
+                  <View class="min-w-0 flex-1 flex-row items-center gap-2">
+                    <IconButton
+                      icon={immersive() ? "fullscreen-exit" : "back"}
+                      label={immersive() ? t("music.exit_fullscreen") : t("common.back")}
+                      variant={light() ? "secondary" : "scrim"}
+                      size={wide() ? "md" : "sm"}
+                      onPress={() => {
+                        if (immersive()) immersive.set(false);
+                        else nav.pop();
+                      }}
+                    />
+                    <View class="min-w-0 flex-1 flex-col">
+                      <If when={immersive()}>
+                        <Text
+                          class={`text-[15px] font-semibold line-clamp-1 ${
+                            light() ? "text-foreground" : "text-scrim-foreground/85"
+                          }`}
+                        >
+                          {title()}
+                          {artist() ? ` · ${artist()}` : ""}
+                        </Text>
                       </If>
+                      <If when={!immersive()}>
+                        <Text
+                          class={`${wide() ? "text-[20px]" : "text-[17px]"} font-bold ${
+                            light() ? "text-foreground" : "text-scrim-foreground"
+                          } line-clamp-1`}
+                        >
+                          {t("music.now_playing")}
+                        </Text>
+                      </If>
+                    </View>
+                  </View>
+                  <View class="flex-row items-center gap-2">
+                    <IconButton
+                      icon="sun"
+                      label={t("music.theme_button", { theme: themeLabel(theme()) })}
+                      variant={light() ? "secondary" : "scrim"}
+                      size={wide() ? "md" : "sm"}
+                      onPress={cycleTheme}
+                    />
+                    <IconButton
+                      icon="list"
+                      label={t("music.playlist")}
+                      variant={light() ? "secondary" : "scrim"}
+                      size={wide() ? "md" : "sm"}
+                      onPress={() => {
+                        showControls();
+                        showQueue.set(true);
+                      }}
+                    />
+                    <If when={!immersive()}>
+                      <IconButton
+                        icon="fullscreen"
+                        label={t("music.fullscreen")}
+                        variant={light() ? "secondary" : "scrim"}
+                        size={wide() ? "md" : "sm"}
+                        onPress={() => {
+                          showControls();
+                          showQueue.set(false);
+                          immersive.set(true);
+                        }}
+                      />
                     </If>
                   </View>
                 </View>
-                <View class="flex-row items-center gap-2">
-                  <IconButton
-                    icon="list"
-                    label={t("music.playlist")}
-                    variant="scrim"
-                    size={wide() ? "md" : "sm"}
-                    onPress={() => showQueue.set(true)}
-                  />
-                  <If when={!immersive()}>
-                    <IconButton
-                      icon="fullscreen"
-                      label={t("music.fullscreen")}
-                      variant="scrim"
-                      size={wide() ? "md" : "sm"}
-                      onPress={() => {
-                        showQueue.set(false);
-                        immersive.set(true);
-                      }}
-                    />
-                  </If>
-                </View>
-              </View>
+              </If>
 
               {/* Normal player: cover + metadata beside synced lyrics on wide screens. */}
               <If when={!immersive()}>
@@ -667,14 +808,8 @@ export function MusicPlayerPage() {
                 >
                   <If when={wide()}>
                     <View class="w-[38%] max-w-[440px] min-w-[320px] flex-col items-center justify-center gap-5">
-                      <Artwork src={artwork()} large />
-                      <TrackMeta
-                        title={title()}
-                        artist={artist()}
-                        album={album()}
-                        sourceName={sourceName()}
-                        large
-                      />
+                      <Artwork src={artwork()} large light={light()} />
+                      <TrackMeta title={title()} artist={artist()} album={album()} large light={light()} />
                     </View>
                     <View class="min-h-0 flex-1 flex-col py-1">
                       <MusicLyricsPanel
@@ -683,13 +818,14 @@ export function MusicPlayerPage() {
                         origin={activeLyrics()?.origin ?? null}
                         time={currentTime()}
                         onSeek={seekTo}
+                        light={light()}
                       />
                     </View>
                   </If>
                   <If when={!wide()}>
                     <View class="w-full flex-col items-center gap-2 pt-1">
-                      <Artwork src={artwork()} />
-                      <TrackMeta title={title()} artist={artist()} album={album()} sourceName={sourceName()} />
+                      <Artwork src={artwork()} light={light()} />
+                      <TrackMeta title={title()} artist={artist()} album={album()} light={light()} />
                     </View>
                     <View class="min-h-0 w-full flex-1">
                       <MusicLyricsPanel
@@ -698,13 +834,21 @@ export function MusicPlayerPage() {
                         origin={activeLyrics()?.origin ?? null}
                         time={currentTime()}
                         onSeek={seekTo}
+                        light={light()}
                       />
                     </View>
                   </If>
                 </View>
 
-                <View class={`${gutterX()} pb-5 pt-2`}>
-                  <ProgressBar time={currentTime()} duration={duration()} disabled={controlsDisabled()} onSeek={seekTo} />
+                <If when={controlsShown()}>
+                  <View class={`${gutterX()} pb-5 pt-2`}>
+                  <ProgressBar
+                    time={currentTime()}
+                    duration={duration()}
+                    disabled={controlsDisabled()}
+                    onSeek={seekTo}
+                    light={light()}
+                  />
                   <If when={wide()}>
                     <View class="flex-row items-center justify-between gap-3 pt-2">
                       <View class="w-[220px] flex-row items-center gap-2">
@@ -735,11 +879,10 @@ export function MusicPlayerPage() {
                           onNext={next}
                           onToggle={togglePlay}
                           onSeekBy={seekBy}
+                          light={light()}
                         />
                       </View>
-                      <View class="w-[220px] flex-row items-center justify-end gap-2">
-                        <Text class="text-[12px] text-scrim-foreground/40 line-clamp-1">{sourceName()}</Text>
-                      </View>
+                      <View class="w-[220px]" />
                     </View>
                   </If>
                   <If when={!wide()}>
@@ -771,10 +914,12 @@ export function MusicPlayerPage() {
                         onNext={next}
                         onToggle={togglePlay}
                         onSeekBy={seekBy}
+                        light={light()}
                       />
                     </View>
                   </If>
                 </View>
+                </If>
               </If>
 
               {/* Immersive full-screen stage: large centered lyrics, or cover art when there are none. */}
@@ -786,24 +931,26 @@ export function MusicPlayerPage() {
                       lyrics={parsedLyrics()}
                       time={currentTime()}
                       compact={!wide()}
+                      light={light()}
                     />
                   </If>
                   <If when={!lyrics.loading() && !hasSyncedLyrics()}>
                     <View class="flex-1 items-center justify-center px-8">
                       <View class="flex-col items-center gap-5">
-                        <Artwork src={artwork()} large />
-                        <TrackMeta
-                          title={title()}
-                          artist={artist()}
-                          album={album()}
-                          sourceName={sourceName()}
-                          large
-                        />
+                        <Artwork src={artwork()} large light={light()} />
+                        <TrackMeta title={title()} artist={artist()} album={album()} large light={light()} />
                       </View>
                     </View>
                   </If>
-                  <View class={`${gutterX()} pb-5 pt-2`}>
-                    <ProgressBar time={currentTime()} duration={duration()} disabled={controlsDisabled()} onSeek={seekTo} />
+                  <If when={controlsShown()}>
+                    <View class={`${gutterX()} pb-5 pt-2`}>
+                    <ProgressBar
+                      time={currentTime()}
+                      duration={duration()}
+                      disabled={controlsDisabled()}
+                      onSeek={seekTo}
+                      light={light()}
+                    />
                     <View class="pt-2">
                       <Transport
                         paused={paused()}
@@ -816,9 +963,11 @@ export function MusicPlayerPage() {
                         onNext={next}
                         onToggle={togglePlay}
                         onSeekBy={seekBy}
+                        light={light()}
                       />
                     </View>
-                  </View>
+                    </View>
+                  </If>
                 </View>
               </If>
             </>
@@ -942,6 +1091,7 @@ export function MusicPlayerPage() {
             );
           }}
         </If>
+        </Pressable>
       </View>
     </Page>
   );
