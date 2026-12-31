@@ -62,7 +62,7 @@ export function TvBoxTopicPage(props: { route: TvBoxTopicRoute }) {
         <View class="flex-row items-center gap-2">
           <IconButton icon="back" label={t("common.back")} variant="ghost" onPress={() => nav.pop()} />
           <View class="min-w-0 flex-1 flex-col">
-            <Text class="text-[27px] font-bold text-foreground line-clamp-1">
+            <Text class={`${formFactor() === "phone" ? "text-[17px] font-semibold" : "text-[27px] font-bold"} text-foreground line-clamp-1`}>
               {topic()?.name ?? t("sources.tvbox_topics")}
             </Text>
             <If when={topic()?.configUrl ?? null}>

@@ -12,7 +12,7 @@ const PLUGIN_SOURCE = [
   "// ==/LeTVPlugin==",
   "export const catalog = {",
   "  home() { return []; },",
-  "  channels() { return [{ id: 'tv', title: '电视剧', icon: 'tv', order: 10, list: 'tv_hot' }]; },",
+  "  channels() { return [{ id: 'tv', title: '电视剧', icon: 'tv', order: 10, list: 'tv_hot' }, { id: 'broken', title: '空频道', icon: 'tv', order: 20 }]; },",
   "  list() {",
   "    const items = Array.from({ length: 9 }, (_, index) => ({",
   "      id: 'tv-' + (index + 1),",
@@ -152,6 +152,40 @@ test("phone system back unwinds settings sections and root tabs instead of exiti
 
   await app.back();
   await app.waitFor("首页");
+});
+
+test("phone back follows the actual path through channels, settings and favorites", async () => {
+  const app = await phoneApp();
+  await app.waitFor("首页");
+  await app.press("空频道");
+  await app.waitFor("当前资源集暂不支持该频道");
+
+  // Opening plugins from an unsupported channel must return to that channel, not to Settings/home.
+  await app.press("role:button[能力插件]");
+  await app.waitFor("插件仓库");
+  await app.back();
+  await app.waitFor("当前资源集暂不支持该频道");
+  await app.back();
+  await app.waitFor("首页");
+
+  // Settings -> Favorites -> back returns to Settings.
+  await app.press("role:tab[设置]");
+  await app.waitFor("设置");
+  await app.scroll("收藏", 1200);
+  await app.press("收藏");
+  await app.waitFor("还没有收藏");
+  await app.back();
+  await app.waitFor("磁力播放缓存");
+  await app.back();
+  await app.waitFor("首页");
+
+  // Music -> Music sources -> back returns to Music.
+  await app.press("role:tab[音乐]");
+  await app.waitFor("还没有添加音乐源");
+  await app.press("role:button[音乐源设置] >> nth=0");
+  await app.waitFor("已配置 0 个音乐源");
+  await app.back();
+  await app.waitFor("还没有添加音乐源");
 });
 
 test("phone scroll content clears the floating tab bar by the bottom safe area", async () => {

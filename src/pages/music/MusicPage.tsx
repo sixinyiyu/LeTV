@@ -8,6 +8,7 @@ import {
   Button,
   Card,
   Empty,
+  formFactor,
   GAP,
   gutter,
   gutterX,
@@ -46,7 +47,7 @@ import {
 } from "../../core/music";
 import { MUSIC_PLAYLIST_COLORS, MUSIC_RECENT_PREVIEW_LIMIT } from "../../core/music/library";
 import { startMusicPlayback, type MusicPlayItem } from "../../core/music/session";
-import { openSettingsSection, selectRootTab } from "../../core/prefs";
+import { openSettingsSection, rootBackOrHome } from "../../core/prefs";
 import { nav } from "../../router";
 
 interface MusicResult {
@@ -371,7 +372,7 @@ export function MusicPage() {
       view.set("home");
       return;
     }
-    selectRootTab("home");
+    rootBackOrHome();
   }
 
   async function runSearch(text: string) {
@@ -829,7 +830,7 @@ export function MusicPage() {
             onPress={goBack}
           />
           <View class="min-w-0 flex-1 flex-col">
-            <Text class="text-[27px] font-bold text-foreground">{t("music.title")}</Text>
+            <Text class={`${formFactor() === "phone" ? "text-[17px] font-semibold" : "text-[27px] font-bold"} text-foreground`}>{t("music.title")}</Text>
             <Text class="text-[13px] text-muted-foreground">
               {sourceCount() > 0 ? t("music.sources_line", { count: sourceCount() }) : t("music.no_sources")}
             </Text>

@@ -12,6 +12,8 @@ import { findPluginById, loadCatalogList } from "../../core/plugins";
 import { playMediaDirect } from "../../core/playback/direct";
 import { nav, type CatalogListRoute } from "../../router";
 
+const phone = () => formFactor() === "phone";
+
 interface ListState {
   items: Media[];
   hasMore: boolean;
@@ -86,14 +88,16 @@ export function CatalogListPage(props: { route: CatalogListRoute }) {
   return (
     <Page title={props.route.title} onBack={() => nav.pop()} popOnBack>
       <View class="min-h-0 flex-1 flex-col">
-        <View class={`${gutterX()} pb-2 pt-4`}>
-          <View class="flex-row items-center gap-2">
-            <If when={formFactor() === "desktop"}>
-              <IconButton icon="back" label={t("common.back")} variant="ghost" onPress={() => nav.pop()} />
-            </If>
-            <Text class="text-[27px] font-bold text-foreground">{props.route.title}</Text>
+        <If when={!phone()}>
+          <View class={`${gutterX()} pb-2 pt-4`}>
+            <View class="flex-row items-center gap-2">
+              <If when={formFactor() === "desktop"}>
+                <IconButton icon="back" label={t("common.back")} variant="ghost" onPress={() => nav.pop()} />
+              </If>
+              <Text class="text-[27px] font-bold text-foreground">{props.route.title}</Text>
+            </View>
           </View>
-        </View>
+        </If>
 
         <If when={!plugin()}>
           <View class="flex-1 items-center justify-center">

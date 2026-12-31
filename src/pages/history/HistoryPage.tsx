@@ -15,7 +15,7 @@ import {
 } from "../../components/ui";
 import { t } from "../../core/i18n";
 import { clearHistory, watchHistory, type HistoryEntry } from "../../core/playback/history";
-import { selectRootTab } from "../../core/prefs";
+import { rootBackOrHome } from "../../core/prefs";
 import { nav } from "../../router";
 
 const GRID_GAP = 16;
@@ -135,8 +135,8 @@ export function HistoryPage() {
   return (
     <View class="min-h-0 flex-1 flex-col">
       <View class={`flex-row items-center gap-2 ${gutterX()} pb-2 pt-4`}>
-        <IconButton icon="back" label={t("common.back")} variant="ghost" onPress={() => selectRootTab("home")} />
-        <Text class="flex-1 text-[27px] font-bold text-foreground">{t("history.title")}</Text>
+        <IconButton icon="back" label={t("common.back")} variant="ghost" onPress={() => rootBackOrHome()} />
+        <Text class={`flex-1 ${phone() ? "text-[17px] font-semibold" : "text-[27px] font-bold"} text-foreground`}>{t("history.title")}</Text>
         <If when={watchHistory().length > 0}>
           <Button label={t("history.clear")} icon="trash" size="sm" variant="danger" onPress={() => void clearAll()} />
         </If>

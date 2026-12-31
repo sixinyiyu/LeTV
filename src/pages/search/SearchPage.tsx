@@ -8,6 +8,7 @@ import {
   Button,
   Chip,
   Empty,
+  formFactor,
   GAP,
   gutterX,
   IconButton,
@@ -18,7 +19,7 @@ import { t, uiLanguage } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
 import { addSearchHistory, clearSearchHistory, recentSearches } from "../../core/library/search-history";
 import { catalogPlugins, homeCatalog, searchCatalog, type PluginInfo } from "../../core/plugins";
-import { selectRootTab } from "../../core/prefs";
+import { rootBackOrHome } from "../../core/prefs";
 import { nav } from "../../router";
 
 type SearchScope = "home" | "global";
@@ -317,8 +318,8 @@ export function SearchPage() {
     <View class="min-h-0 flex-1 flex-col">
       <View class={`flex-col ${GAP.compact} ${gutterX()} pb-2 pt-4`}>
         <View class="flex-row items-center gap-2">
-          <IconButton icon="back" label={t("common.back")} variant="ghost" onPress={() => selectRootTab("home")} />
-          <Text class="text-[27px] font-bold text-foreground">{t("search.title")}</Text>
+          <IconButton icon="back" label={t("common.back")} variant="ghost" onPress={() => rootBackOrHome()} />
+          <Text class={`${formFactor() === "phone" ? "text-[17px] font-semibold" : "text-[27px] font-bold"} text-foreground`}>{t("search.title")}</Text>
         </View>
 
         <View class="flex-row items-center gap-2">

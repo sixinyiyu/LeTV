@@ -172,7 +172,7 @@ export function CatalogPageView(props: CatalogPageViewProps) {
           {(onBack) => (
             <View class={`flex-row items-center gap-2 ${gutterX()}`}>
               <IconButton icon="back" label={t("common.back")} variant="ghost" onPress={() => onBack()()} />
-              <Text class="text-[27px] font-bold text-foreground">{props.title ?? ""}</Text>
+              <Text class={`${formFactor() === "phone" ? "text-[17px] font-semibold" : "text-[27px] font-bold"} text-foreground`}>{props.title ?? ""}</Text>
             </View>
           )}
         </If>
@@ -222,7 +222,7 @@ export function CatalogPageView(props: CatalogPageViewProps) {
                         <Card padded>
                           <View class={`flex-col ${GAP.compact}`}>
                             <If when={current().subtitle ?? null}>{(sub) => <Text class="text-[14px] font-semibold text-primary">{sub()}</Text>}</If>
-                            <Text class="text-[32px] font-bold text-foreground">{current().title}</Text>
+                            <Text class={`${formFactor() === "phone" ? "text-[22px]" : formFactor() === "tablet" ? "text-[28px]" : "text-[32px]"} font-bold text-foreground`}>{current().title}</Text>
                             <If when={current().description ?? null}>{(desc) => <Text class="text-[14px] text-muted-foreground">{desc()}</Text>}</If>
                           </View>
                         </Card>
@@ -237,7 +237,7 @@ export function CatalogPageView(props: CatalogPageViewProps) {
                           />
                           <View class="absolute inset-y-0 left-0 flex-col justify-center gap-2 px-8" style={{ maxWidth: "72%" }}>
                             <If when={current().subtitle ?? null}>{(sub) => <Text class="text-[14px] font-semibold text-primary">{sub()}</Text>}</If>
-                            <Text class="text-[36px] font-bold text-foreground line-clamp-1">{current().title}</Text>
+                            <Text class={`${formFactor() === "phone" ? "text-[24px]" : formFactor() === "tablet" ? "text-[30px]" : "text-[36px]"} font-bold text-foreground line-clamp-1`}>{current().title}</Text>
                             <If when={current().description ?? null}>{(desc) => <Text class="text-[14px] text-muted-foreground line-clamp-2">{desc()}</Text>}</If>
                           </View>
                         </View>
@@ -247,7 +247,7 @@ export function CatalogPageView(props: CatalogPageViewProps) {
                 >
                   <View class="flex-row items-center justify-between gap-3 py-2">
                     <View class="min-w-0 flex-1 flex-col gap-0.5">
-                      <Text class="text-[27px] font-bold text-foreground">{current().title}</Text>
+                      <Text class={`${formFactor() === "phone" ? "text-[17px] font-semibold" : "text-[27px] font-bold"} text-foreground`}>{current().title}</Text>
                       <If when={current().description ?? null}>
                         {(desc) => <Text class="text-[13px] text-muted-foreground line-clamp-1">{desc()}</Text>}
                       </If>

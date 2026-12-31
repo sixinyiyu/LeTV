@@ -35,7 +35,7 @@ import {
   type LiveSelection,
   type LiveSourceRecord,
 } from "../../core/live";
-import { openSettingsSection, selectRootTab } from "../../core/prefs";
+import { openSettingsSection, rootBackOrHome } from "../../core/prefs";
 import { mainRouteIsTop, nav, rootStack, type TvBoxLiveRoute } from "../../router";
 
 /** One channel row in the channel browser. */
@@ -587,7 +587,7 @@ export function LivePage(props: LivePageProps = {}) {
       return;
     }
     if (scoped()) nav.pop();
-    else selectRootTab("home");
+    else rootBackOrHome();
   };
 
   return (
@@ -597,7 +597,7 @@ export function LivePage(props: LivePageProps = {}) {
         <View class={`flex-row items-center gap-2 ${gutterX()} pt-3`}>
           <IconButton icon="back" label={t("common.back")} variant="ghost" onPress={goBack} />
           <View class="min-w-0 flex-1 flex-row items-baseline gap-2">
-            <Text class="text-[27px] font-bold text-foreground">{t("live.title")}</Text>
+            <Text class={`${formFactor() === "phone" ? "text-[17px] font-semibold" : "text-[27px] font-bold"} text-foreground`}>{t("live.title")}</Text>
             <If when={sources().length > 1 || scoped() ? selectedSource()?.name ?? null : null}>
               {(name) => <Text class="text-[13px] text-muted-foreground line-clamp-1">{name()}</Text>}
             </If>

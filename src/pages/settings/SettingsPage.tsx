@@ -6,6 +6,7 @@ import { t, uiLanguage } from "../../core/i18n";
 import { clearCatalogPageCache, clearHomeCache, homeCatalog, listPlugins } from "../../core/plugins";
 import {
   languagePref,
+  rootBack,
   selectRootTab,
   selectSettingsSection,
   setLanguagePref,
@@ -452,6 +453,9 @@ function SettingsRoot(props: {
 export function SettingsPage() {
   const section = () => settingsSection();
   const setSection = (next: SettingsSection) => selectSettingsSection(next);
+  const goBack = () => {
+    if (!rootBack()) setSection("general");
+  };
   return (
     <If
       when={section() === "plugins"}
@@ -478,23 +482,23 @@ export function SettingsPage() {
                         />
                       }
                     >
-                      <MusicSourcesPage onBack={() => setSection("general")} />
+                      <MusicSourcesPage onBack={goBack} />
                     </If>
                   }
                 >
-                  <LiveSourcesPage onBack={() => setSection("general")} />
+                  <LiveSourcesPage onBack={goBack} />
                 </If>
               }
             >
-              <SourcesPage onBack={() => setSection("general")} />
+              <SourcesPage onBack={goBack} />
             </If>
           }
         >
-          <ChannelsPage onBack={() => setSection("general")} />
+          <ChannelsPage onBack={goBack} />
         </If>
       }
     >
-      <PluginsPage onBack={() => setSection("general")} />
+      <PluginsPage onBack={goBack} />
     </If>
   );
 }

@@ -8,6 +8,8 @@ export {
   settingsSection,
   selectSettingsSection,
   openSettingsSection,
+  rootBack,
+  rootBackOrHome,
   type RootTab,
   type ChannelId,
   type HomeView,

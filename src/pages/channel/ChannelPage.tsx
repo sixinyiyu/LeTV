@@ -9,7 +9,7 @@ import { VirtualPosterGrid } from "../../components/VirtualPosterGrid";
 import { t, uiLanguage } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
 import { homeCatalog, loadCatalogList } from "../../core/plugins";
-import { channelDef, openSettingsSection, selectChannel, type ChannelId } from "../../core/prefs";
+import { channelDef, openSettingsSection, rootBackOrHome, type ChannelId } from "../../core/prefs";
 import { CatalogPageView } from "../catalog/CatalogPageView";
 import { nav } from "../../router";
 
@@ -96,7 +96,7 @@ export function ChannelPage(props: { channel: ChannelId }) {
           else={<CatalogPageView plugin={catalog()!} pageId={pageId()} title={title()} />}
         >
           <View class="min-h-0 flex-1 flex-col">
-            <TopBar title={title()} onBack={() => selectChannel("home")} />
+            <TopBar title={title()} onBack={() => rootBackOrHome()} />
             <CatalogPageView plugin={catalog()!} pageId={pageId()} title={title()} embedded />
           </View>
         </If>
@@ -115,7 +115,7 @@ export function ChannelPage(props: { channel: ChannelId }) {
               </View>
             }
           >
-            <TopBar title={title()} onBack={() => selectChannel("home")} />
+            <TopBar title={title()} onBack={() => rootBackOrHome()} />
           </If>
 
           <If

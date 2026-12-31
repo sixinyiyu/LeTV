@@ -17,7 +17,7 @@ import {
 import { t, uiLanguage } from "../../core/i18n";
 import { clearFavorites, favoriteItems, removeFavorite, type FavoriteRecord } from "../../core/library/favorites";
 import { findPluginById, homeCatalog } from "../../core/plugins";
-import { selectRootTab } from "../../core/prefs";
+import { rootBackOrHome } from "../../core/prefs";
 import { nav } from "../../router";
 
 const LIST_GAP = 12;
@@ -76,8 +76,8 @@ export function FavoritesPage() {
   return (
     <View class="min-h-0 flex-1 flex-col">
       <View class={`flex-row items-center gap-2 ${gutterX()} pb-2 pt-4`}>
-        <IconButton icon="back" label={t("common.back")} variant="ghost" onPress={() => selectRootTab("home")} />
-        <Text class="flex-1 text-[27px] font-bold text-foreground">{t("favorites.title")}</Text>
+        <IconButton icon="back" label={t("common.back")} variant="ghost" onPress={() => rootBackOrHome()} />
+        <Text class={`flex-1 ${phone() ? "text-[17px] font-semibold" : "text-[27px] font-bold"} text-foreground`}>{t("favorites.title")}</Text>
         <If when={favoriteItems().length > 0}>
           <Button label={t("favorites.clear")} icon="trash" size="sm" variant="danger" onPress={() => void clearAll()} />
         </If>

@@ -68,7 +68,7 @@ export function ChannelsPage(props: { onBack?: () => void }) {
             {(onBack) => <IconButton icon="back" label={t("common.back")} variant="ghost" onPress={() => onBack()()} />}
           </If>
           <View class="min-w-0 flex-1 flex-col">
-            <Text class="text-[27px] font-bold text-foreground">{t("channels.title")}</Text>
+            <Text class={`${formFactor() === "phone" ? "text-[17px] font-semibold" : "text-[27px] font-bold"} text-foreground`}>{t("channels.title")}</Text>
             <Text class="text-[13px] text-muted-foreground">{t("channels.home_source_hint")}</Text>
           </View>
         </View>

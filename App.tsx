@@ -8,16 +8,7 @@ import { DesktopTitleBar } from "./src/components";
 import { MusicMiniPlayer } from "./src/components/MusicMiniPlayer";
 import { MusicPlaybackHost } from "./src/components/MusicPlaybackHost";
 import { DESKTOP_TITLE_BAR_HEIGHT, formFactor, FORM, hideLaunchCover, LaunchCover } from "./src/components/ui";
-import {
-  activeChannel,
-  languageLocale,
-  languagePref,
-  rootTab,
-  selectChannel,
-  selectRootTab,
-  selectSettingsSection,
-  settingsSection,
-} from "./src/core/prefs";
+import { languageLocale, languagePref, rootBack } from "./src/core/prefs";
 import { installedPluginsLoaded, refreshSubscribedPlugins } from "./src/core/plugins";
 import { historyLoaded, pruneExpiredHistory } from "./src/core/playback/history";
 import { musicRecentLoaded, pruneExpiredMusicRecent } from "./src/core/music/library";
@@ -56,22 +47,11 @@ function RootLayout() {
 }
 
 function handleRootBack(): boolean {
-  // Pushed routes are handled by NavStack first; only unwind the root navigation state here.
+  // Pushed routes are handled by NavStack first; then walk the actual root page history so a
+  // back gesture returns to wherever the user came from (settings subpage, channel, tab, ...).
   const routes = rootStack.routes();
   if (routes[routes.length - 1]?.name !== "main") return false;
-  if (rootTab() === "settings" && settingsSection() !== "general") {
-    selectSettingsSection("general");
-    return true;
-  }
-  if (activeChannel() !== "home") {
-    selectChannel("home");
-    return true;
-  }
-  if (rootTab() !== "home") {
-    selectRootTab("home");
-    return true;
-  }
-  return false;
+  return rootBack();
 }
 
 function App() {
