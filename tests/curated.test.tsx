@@ -433,6 +433,47 @@ test("video player seeks when dragging the progress slider", async () => {
   expect(app.shows("01:00")).toBe(false);
 });
 
+test("video player shows quality control only for multi-quality streams", async () => {
+  const url = `${CURATED_URL}?player-quality=1`;
+  const app = await open("../App.tsx", {
+    locale: "zh-CN",
+    storage: {
+      "letv.plugin-home-catalog.v1": '"curated"',
+      "letv.plugin-configs.v1": JSON.stringify({ curated: { url } }),
+    },
+    network: { [`GET ${url}`]: { body: PLAYER_DOCUMENT } },
+    width: 1200,
+    height: 1600,
+  });
+  await app.waitFor("可拖动视频");
+  await app.press("可拖动视频");
+  await app.waitFor("id:video-progress");
+  await app.nativeEvent("id:player-native", "load", {});
+  expect(app.count("role:button[清晰度 自动]")).toBe(0);
+
+  await app.nativeEvent("id:player-native", "tracks", {
+    audio: [],
+    text: [],
+    textOff: true,
+    video: [1080, 720, 480],
+  });
+  await app.waitFor("清晰度 自动");
+  await app.press("清晰度 自动");
+  await app.waitUntil(() => {
+    const native = app.nativeProps("id:player-native");
+    return (native?.props as { quality?: unknown } | undefined)?.quality === 1080;
+  });
+  await app.waitFor("清晰度 1080P");
+
+  await app.nativeEvent("id:player-native", "tracks", {
+    audio: [],
+    text: [],
+    textOff: true,
+    video: [720],
+  });
+  await app.waitUntil(() => app.count("role:button[清晰度 自动]") === 0);
+});
+
 test("TV video player auto-hides controls and reveals them on demand", async () => {
   const url = `${CURATED_URL}?player-tv-controls=1`;
   const app = await open("../App.tsx", {

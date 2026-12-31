@@ -364,6 +364,7 @@ export function SourcesPage(props: { onBack?: () => void }) {
                           {t("sources.tvbox_result", {
                             added: result().added,
                             duplicates: result().duplicates,
+                            empty: result().empty,
                             failed: result().failed.length,
                             skipped: result().skipped,
                           })}

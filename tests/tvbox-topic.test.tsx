@@ -2,10 +2,18 @@ import { expect, open, test } from "nsh/test";
 
 const CONFIG_URL = "https://tvbox.example.com/m.json";
 const LIVE_URL = "https://tvbox.example.com/tvlive.m3u";
+const SITE_API = "https://vod.example.com/api.php/provide/vod/";
+const siteApiNetwork = {
+  [`GET ${SITE_API}?ac=list`]: { body: { code: 1, class: [], list: [] } },
+  [`GET ${SITE_API}?ac=videolist&pg=1`]: {
+    body: { code: 1, page: 1, pagecount: 1, list: [{ vod_id: "1", vod_name: "示例影片" }] },
+  },
+};
 
 test("TVBox import keeps lives in the topic and loads the playlist lazily", async () => {
   const calls: string[] = [];
   const network = {
+    ...siteApiNetwork,
     [`GET ${CONFIG_URL}`]: () => {
       calls.push("config");
       return {
@@ -52,9 +60,10 @@ test("TVBox import keeps lives in the topic and loads the playlist lazily", asyn
 test("TVBox topic without lives hides the live channel", async () => {
   const configUrl = "https://tvbox.example.com/sites-only.json";
   const network = {
+    ...siteApiNetwork,
     [`GET ${configUrl}`]: {
       body: {
-        sites: [{ name: "只有点播站", type: 1, api: "https://vod.example.com/api.php/provide/vod/" }],
+        sites: [{ name: "只有点播站", type: 1, api: SITE_API }],
       },
     },
   };

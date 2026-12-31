@@ -5,7 +5,7 @@ import { Slider } from "nsh/base";
 import type { MediaSubtitle, PlayMedia } from "tv-player";
 import type { Resolved } from "tv-native";
 import { AppImage } from "../../components/AppImage";
-import { NativePlayer } from "../../components/NativePlayer";
+import { NativePlayer, type NativePlayerTracks } from "../../components/NativePlayer";
 import { Button, Empty, formFactor, GAP, IconButton, Page, Pressable, Spinner } from "../../components/ui";
 import { t, uiLanguage } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
@@ -113,6 +113,27 @@ export function PlayerPage() {
   const controlsVisible = signal(true);
   let controlsTimer: ReturnType<typeof setTimeout> | null = null;
   const muted = signal(false);
+  const qualityHeights = signal<number[]>([]);
+  const qualityChoice = signal<"auto" | number>("auto");
+  const qualityLabel = () => {
+    const choice = qualityChoice();
+    return choice === "auto" ? t("playback.quality_auto") : `${choice}P`;
+  };
+  const handleTracks = (tracks: NativePlayerTracks) => {
+    const raw = Array.isArray(tracks?.video) ? tracks.video : [];
+    const heights = [...new Set(raw.filter((height) => Number.isFinite(height) && height > 0).map((height) => Math.round(height)))].sort(
+      (a, b) => b - a,
+    );
+    qualityHeights.set(heights);
+    const choice = qualityChoice();
+    if (choice !== "auto" && !heights.includes(choice)) qualityChoice.set("auto");
+  };
+  const cycleQuality = () => {
+    showControls();
+    const options: ("auto" | number)[] = ["auto", ...qualityHeights()];
+    const index = options.indexOf(qualityChoice());
+    qualityChoice.set(options[(index + 1) % options.length] ?? "auto");
+  };
   const rates = [0.75, 1, 1.25, 1.5, 2];
   const rateIndex = signal(1);
   const rate = () => rates[rateIndex()] ?? 1;
@@ -413,7 +434,13 @@ export function PlayerPage() {
               paused={paused()}
               muted={muted()}
               rate={rate()}
+              quality={qualityChoice()}
               resizeMode="fit"
+              onLoadStart={() => {
+                qualityHeights.set([]);
+                qualityChoice.set("auto");
+              }}
+              onTracks={handleTracks}
               onLoad={() => {
                 loadedKey.set(playbackKey());
                 buffering.set(false);
@@ -585,6 +612,14 @@ export function PlayerPage() {
                           variant="secondary"
                           onPress={cycleRate}
                         />
+                        <If when={qualityHeights().length >= 2}>
+                          <Button
+                            label={t("playback.quality_value", { quality: qualityLabel() })}
+                            size="sm"
+                            variant="secondary"
+                            onPress={cycleQuality}
+                          />
+                        </If>
                       </View>
                     </If>
                     <View class="flex-row items-center justify-center gap-2">
@@ -643,6 +678,14 @@ export function PlayerPage() {
                           variant="secondary"
                           onPress={cycleRate}
                         />
+                        <If when={qualityHeights().length >= 2}>
+                          <Button
+                            label={t("playback.quality_value", { quality: qualityLabel() })}
+                            size="sm"
+                            variant="secondary"
+                            onPress={cycleQuality}
+                          />
+                        </If>
                       </View>
                       <Text class="text-[11px] text-muted-foreground line-clamp-1">{item()?.episodeName ?? ""}</Text>
                     </View>

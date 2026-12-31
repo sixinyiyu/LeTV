@@ -1,6 +1,6 @@
 // Shared top navigation for TV and tablet: LeTV brand, 首页, 直播, 音乐, the enabled content channels, and quick
 // entries to search/favorites/history/settings. Every item is a Pressable (a focusable button), so the TV remote can drive it.
-import { Text, View } from "nsh";
+import { Scroll, Text, View } from "nsh";
 import { t } from "../core/i18n";
 import { activeChannel, enabledChannels, rootTab, selectChannel, selectRootTab } from "../core/prefs";
 import { Icon, IconButton, isTv, Pressable } from "./ui";
@@ -38,32 +38,34 @@ export function TopNav() {
         </View>
         <Text class={`${tv ? "text-[31px]" : "text-[22px]"} font-bold text-foreground`}>LeTV</Text>
       </Pressable>
-      <View class="min-w-0 flex-1 flex-row items-center gap-1">
-        <NavItem
-          label={t("main.home")}
-          active={rootTab() === "home" && activeChannel() === "home"}
-          onPress={() => selectChannel("home")}
-        />
-        <NavItem
-          label={t("live.title")}
-          active={rootTab() === "live"}
-          onPress={() => selectRootTab("live")}
-        />
-        <NavItem
-          label={t("music.title")}
-          active={rootTab() === "music"}
-          onPress={() => selectRootTab("music")}
-        />
-        <Each of={enabledChannels()} key={(channel) => channel.id}>
-          {(channel) => (
-            <NavItem
-              label={channel().title}
-              active={rootTab() === "home" && activeChannel() === channel().id}
-              onPress={() => selectChannel(channel().id)}
-            />
-          )}
-        </Each>
-      </View>
+      <Scroll horizontal class="min-w-0 flex-1" scrollbar={false}>
+        <View class="flex-row items-center gap-1">
+          <NavItem
+            label={t("main.home")}
+            active={rootTab() === "home" && activeChannel() === "home"}
+            onPress={() => selectChannel("home")}
+          />
+          <NavItem
+            label={t("live.title")}
+            active={rootTab() === "live"}
+            onPress={() => selectRootTab("live")}
+          />
+          <NavItem
+            label={t("music.title")}
+            active={rootTab() === "music"}
+            onPress={() => selectRootTab("music")}
+          />
+          <Each of={enabledChannels()} key={(channel) => channel.id}>
+            {(channel) => (
+              <NavItem
+                label={channel().title}
+                active={rootTab() === "home" && activeChannel() === channel().id}
+                onPress={() => selectChannel(channel().id)}
+              />
+            )}
+          </Each>
+        </View>
+      </Scroll>
       <View class="shrink-0 flex-row items-center gap-2">
         <IconButton icon="search" label={t("search.title")} variant="ghost" onPress={() => selectRootTab("search")} />
         <IconButton icon="heart" label={t("favorites.title")} variant="ghost" onPress={() => selectRootTab("favorites")} />

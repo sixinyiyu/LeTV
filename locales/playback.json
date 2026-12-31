@@ -88,6 +88,14 @@
     "en": "Speed %{rate}x",
     "zh": "倍速 %{rate}x"
   },
+  "playback.quality_value": {
+    "en": "Quality %{quality}",
+    "zh": "清晰度 %{quality}"
+  },
+  "playback.quality_auto": {
+    "en": "Auto",
+    "zh": "自动"
+  },
   "playback.toggle_controls": {
     "en": "Show or hide playback controls",
     "zh": "显示或隐藏播放控制"

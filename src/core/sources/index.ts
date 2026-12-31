@@ -107,6 +107,8 @@ function liveEntriesOf(plan: Awaited<ReturnType<typeof TvBox.fetchSites>>): TvBo
 export interface TvBoxImportResult {
   added: number;
   duplicates: number;
+  /** Sites that were not added because their API returned no catalog content (or failed to answer). */
+  empty: number;
   failed: { name: string; reason: string }[];
   skipped: number;
   total: number;
@@ -122,11 +124,40 @@ export interface TvBoxSourceImportResult extends TvBoxImportResult {
   topics: number;
 }
 
+/** Probes one MacCMS/TVBox API and reports whether its latest list returns any items. */
+async function probeTvBoxSite(api: string, signal?: AbortSignal): Promise<boolean> {
+  if (signal?.aborted) return false;
+  try {
+    const results = await TvBox.probeChannels(api, ["latest"]);
+    if (signal?.aborted) return false;
+    return results.some((item) => item.ok && item.hasItems);
+  } catch {
+    return false;
+  }
+}
+
+/** Runs site probes with bounded concurrency while preserving the input order. */
+async function probeSites(sites: readonly { api: string }[], signal?: AbortSignal): Promise<boolean[]> {
+  const out = new Array<boolean>(sites.length).fill(false);
+  let cursor = 0;
+  const worker = async () => {
+    while (!signal?.aborted && cursor < sites.length) {
+      const index = cursor++;
+      const site = sites[index];
+      if (!site) continue;
+      out[index] = await probeTvBoxSite(site.api, signal);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, sites.length) }, () => worker()));
+  return out;
+}
+
 /**
- * Imports a TVBox single/multi-store config: only type 0/1 sites are kept, converted into built-in
- * MacCMS playback sources, and existing sources are skipped by canonical API. Live playlist
- * metadata is persisted as a TVBox topic immediately; playlists are never fetched here, so the
- * import does not wait on live sources.
+ * Imports a TVBox single/multi-store config: only type 0/1 sites with a working MacCMS API are
+ * kept, converted into built-in playback sources, and existing sources are skipped by canonical
+ * API after rechecking that they still return content. Live playlist metadata is persisted as a
+ * TVBox topic immediately; playlists are never fetched here, so the import does not wait on live
+ * sources.
  */
 export async function importTvBoxConfig(
   url: string,
@@ -145,22 +176,32 @@ export async function importTvBoxConfig(
     if (!existingByKey.has(key)) existingByKey.set(key, source.id);
   }
   let duplicates = 0;
-  const pending: { key: string; name: string; api: string }[] = [];
+  let empty = 0;
   const sourceIds: string[] = [];
-  for (const site of plan.sites) {
+  const failed: { name: string; reason: string }[] = [];
+  // Validate every site before exposing it as a playback source or home catalog.
+  const checks = await probeSites(plan.sites, signal);
+  let added = 0;
+  for (const [index, site] of plan.sites.entries()) {
+    if (signal?.aborted) break;
     const key = canonicalTvBoxApi(site.api);
     const existingId = existingByKey.get(key);
+    const usable = checks[index] === true;
     if (existingId) {
+      if (!usable) {
+        deletePlaybackSource(existingId);
+        existingByKey.delete(key);
+        empty++;
+        continue;
+      }
       duplicates++;
       sourceIds.push(existingId);
       continue;
     }
-    pending.push({ key, name: site.name, api: site.api });
-  }
-  let added = 0;
-  const failed: { name: string; reason: string }[] = [];
-  for (const site of pending) {
-    if (signal?.aborted) break;
+    if (!usable) {
+      empty++;
+      continue;
+    }
     const id = nextSourceId();
     addPlaybackSource({
       id,
@@ -169,7 +210,7 @@ export async function importTvBoxConfig(
       config: { api: site.api },
       addedAt: Date.now(),
     });
-    existingByKey.set(site.key, id);
+    existingByKey.set(key, id);
     sourceIds.push(id);
     added++;
   }
@@ -193,6 +234,7 @@ export async function importTvBoxConfig(
   return {
     added,
     duplicates,
+    empty,
     failed,
     skipped: plan.skipped,
     total: plan.total,
@@ -235,6 +277,7 @@ export async function importTvBoxSource(
   const storeFailures: { url: string; reason: string }[] = [];
   let added = 0;
   let duplicates = 0;
+  let empty = 0;
   let skipped = 0;
   let total = 0;
   let stores = 0;
@@ -248,6 +291,7 @@ export async function importTvBoxSource(
       const result = await importTvBoxConfig(item.url, language, signal, item.name);
       added += result.added;
       duplicates += result.duplicates;
+      empty += result.empty;
       skipped += result.skipped;
       total += result.total;
       stores += result.stores;
@@ -266,6 +310,7 @@ export async function importTvBoxSource(
   return {
     added,
     duplicates,
+    empty,
     failed,
     skipped,
     total: total + aggregate.rejected,

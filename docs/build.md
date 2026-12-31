@@ -4,7 +4,7 @@
 
 | 工具 | 版本/说明 |
 |---|---|
-| nsh CLI | 严格 **0.11.1**（`curl -fsSL https://nsh.dev/install.sh \| NSH_VERSION=v0.11.1 sh`，再按平台 `nsh component add <android\|ios\|web>`） |
+| nsh CLI | 严格 **0.12.0**（`curl -fsSL https://nsh.dev/install.sh \| NSH_VERSION=v0.12.0 sh`，再按平台 `nsh component add <android\|ios\|web>`） |
 | Rust | 由 `rust-toolchain.toml` 锁定（rustup 自动安装） |
 | Node | 22+（`tools/*.mjs` 脚本；应用本身无 npm 依赖） |
 | Android 构建 | Android SDK（`platforms;android-36`、`build-tools;36.0.0`、`platform-tools`、`ndk;27.1.12297006`）、JDK 17 |
@@ -59,6 +59,6 @@ nsh package --target windows            # Windows：打桌面运行器与 bundle
 - 相对 import 解析检查、`src/components/ui/index.ts` 导出覆盖检查
 - Rust crate 可单独 `cargo check`（`ext/*`）
 
-`nsh check` / `nsh build` / `nsh test` 与平台打包需要在安装 nsh 0.11.1 及对应 SDK/JDK 的环境执行。
+`nsh check` / `nsh build` / `nsh test` 与平台打包需要在安装 nsh 0.12.0 及对应 SDK/JDK 的环境执行。
 
 ---

@@ -9,12 +9,12 @@
   <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3ddc84?style=flat-square&logo=android&logoColor=white">
   <img alt="Android TV" src="https://img.shields.io/badge/Android_TV-Leanback-0f9d58?style=flat-square&logo=android&logoColor=white">
   <img alt="Windows 10+" src="https://img.shields.io/badge/Windows-10%2B-0078d4?style=flat-square&logo=windows&logoColor=white">
-  <img alt="nsh 0.11.1" src="https://img.shields.io/badge/nsh-0.11.1-5ee37e?style=flat-square">
+  <img alt="nsh 0.12.0" src="https://img.shields.io/badge/nsh-0.12.0-5ee37e?style=flat-square">
 </p>
 
 # LeTV
 
-基于 [Native Shell（NSH）](https://github.com/longbridge/nsh) **0.11.1**（TSX + nshm Rust，mixed 模式）的跨端媒体应用，面向手机、平板、桌面与 TV，提供插件化资源集、影视源、直播源、音乐源、网页解析、主题与多平台播放能力。
+基于 [Native Shell（NSH）](https://github.com/longbridge/nsh) **0.12.0**（TSX + nshm Rust，mixed 模式）的跨端媒体应用，面向手机、平板、桌面与 TV，提供插件化资源集、影视源、直播源、音乐源、网页解析、主题与多平台播放能力。
 
 ## 功能概览
 

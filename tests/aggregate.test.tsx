@@ -67,13 +67,18 @@ test("imports an aggregate music source, installs its plugin and uses each item 
 });
 
 test("imports an aggregate TVBox source and names each topic after its item", async () => {
+  const siteApi = "https://vod.example.com/api.php/provide/vod/";
   const config = {
-    sites: [{ name: "聚合影视站", type: 1, api: "https://vod.example.com/api.php/provide/vod/" }],
+    sites: [{ name: "聚合影视站", type: 1, api: siteApi }],
   };
   const aggregateUrl = "https://plugins.example.com/tvbox.json";
   const configUrl = "https://plugins.example.com/sources/demo.json";
   const configText = JSON.stringify(config);
   const network = {
+    [`GET ${siteApi}?ac=list`]: { body: { code: 1, class: [], list: [] } },
+    [`GET ${siteApi}?ac=videolist&pg=1`]: {
+      body: { code: 1, page: 1, pagecount: 1, list: [{ vod_id: "1", vod_name: "示例影片" }] },
+    },
     [`GET ${aggregateUrl}`]: {
       body: {
         desc: "聚合 TVBox 配置：演示 TVBox",
@@ -90,7 +95,7 @@ test("imports an aggregate TVBox source and names each topic after its item", as
   await app.waitFor("导入 TVBox 配置");
   await app.type("text:TVBox 配置地址", aggregateUrl);
   await app.press("导入");
-  await app.waitFor("导入完成：新增 1 个影视源，跳过重复 0 个，解析失败 0 个，忽略 type 3/不支持 0 个");
+  await app.waitFor("导入完成：新增 1 个影视源，跳过重复 0 个，跳过无内容 0 个，解析失败 0 个，忽略 type 3/不支持 0 个");
   const topics = JSON.parse(app.storage()["letv.tvbox-topics.v1"] ?? "[]");
   expect(topics.length).toBe(1);
   expect(topics[0].name).toBe("演示 TVBox");
