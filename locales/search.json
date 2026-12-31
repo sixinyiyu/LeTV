@@ -35,5 +35,29 @@
   "search.no_catalog": {
     "en": "No catalog plugin is available",
     "zh": "没有可用的目录插件"
+  },
+  "search.scope_home": {
+    "en": "Current catalog",
+    "zh": "当前资源集"
+  },
+  "search.scope_global": {
+    "en": "All catalogs",
+    "zh": "全部资源"
+  },
+  "search.global_progress": {
+    "en": "Searching %{done}/%{total} catalogs · %{count} results",
+    "zh": "正在搜索 %{done}/%{total} 个资源集 · %{count} 条结果"
+  },
+  "search.global_done": {
+    "en": "Searched %{total} catalogs · %{count} results",
+    "zh": "已搜索 %{total} 个资源集 · %{count} 条结果"
+  },
+  "search.global_partial": {
+    "en": "Showing %{count} results from %{done}/%{total} catalogs",
+    "zh": "已展示 %{count} 条结果（已搜索 %{done}/%{total} 个资源集）"
+  },
+  "search.timeout": {
+    "en": "Search timed out, please try again later",
+    "zh": "搜索超时，请稍后重试"
   }
 }
