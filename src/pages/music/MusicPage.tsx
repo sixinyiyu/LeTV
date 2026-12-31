@@ -853,12 +853,12 @@ export function MusicPage() {
       <If when={sourceCount() > 0 && view() === "home"}>
         <Scroll class="flex-1">
           <View class={`flex-col ${GAP.section} py-3`}>
-            <View class="flex-col gap-2">
-              <View class={`flex-row items-center gap-2 ${gutterX()}`}>
-                <Text class="min-w-0 flex-1 text-[20px] font-bold text-foreground">
-                  {t("music.recent_title")}
-                </Text>
-                <If when={musicRecent().length > 0}>
+            <If when={recentPreview().length > 0}>
+              <View class="flex-col gap-2">
+                <View class={`flex-row items-center gap-2 ${gutterX()}`}>
+                  <Text class="min-w-0 flex-1 text-[20px] font-bold text-foreground">
+                    {t("music.recent_title")}
+                  </Text>
                   <Button
                     label={t("music.recent_play_all")}
                     icon="play"
@@ -873,34 +873,7 @@ export function MusicPage() {
                     variant="ghost"
                     onPress={openRecentView}
                   />
-                </If>
-              </View>
-              <If
-                when={recentPreview().length > 0}
-                else={
-                  <View class={gutterX()}>
-                    <Card padded>
-                      <View class="flex-col gap-2">
-                        <Text class="text-[15px] font-semibold text-foreground">{t("music.recent_empty")}</Text>
-                        <Text class="text-[13px] text-muted-foreground">{t("music.recent_empty_hint")}</Text>
-                        <View class="flex-row">
-                          <Button
-                            label={t("main.search")}
-                            icon="search"
-                            size="sm"
-                            variant="secondary"
-                            onPress={() => {
-                              query.set("");
-                              searchTargetPlaylistId.set(null);
-                              view.set("search");
-                            }}
-                          />
-                        </View>
-                      </View>
-                    </Card>
-                  </View>
-                }
-              >
+                </View>
                 <Scroll horizontal class="w-full" scrollbar={false}>
                   <View class="flex-row gap-3" style={{ paddingHorizontal: gutter(), paddingVertical: 4 }}>
                     <Each of={recentPreview()} key={(entry) => musicTrackKey(entry)}>
@@ -923,8 +896,8 @@ export function MusicPage() {
                     </Each>
                   </View>
                 </Scroll>
-              </If>
-            </View>
+              </View>
+            </If>
 
             <View class="flex-col gap-2">
               <View class={`flex-row items-center gap-2 ${gutterX()}`}>

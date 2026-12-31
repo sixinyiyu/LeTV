@@ -160,10 +160,11 @@ test("music home lists recent plays and playlists; recent rows can be deleted an
   await app.waitFor("已清空最近播放");
   await app.waitFor("还没有最近播放");
 
-  // Back returns to the home view, whose recent section is now empty.
+  // Back returns to the home view; with no recent plays that section is omitted entirely.
   await app.press("role:button[返回音乐主页] >> nth=0");
   await app.waitFor("我的歌单");
-  expect(app.shows("还没有最近播放")).toBe(true);
+  expect(app.shows("最近播放")).toBe(false);
+  expect(app.shows("还没有最近播放")).toBe(false);
   expect(app.shows("通勤路上")).toBe(true);
 });
 

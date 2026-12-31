@@ -719,16 +719,11 @@ function CollectionTile(props: { collection: CollectionCard; onPress?: () => voi
         <Icon name={badgeIcon()} size="sm" tone={badgeIconTone()} />
         <Text class={`text-[11px] font-bold ${badgeTextClass()}`}>{badge()}</Text>
       </View>
-      <View class="absolute inset-x-0 bottom-0 flex-row items-end justify-between gap-2 p-3">
-        <View class="min-w-0 flex-1 flex-col">
-          <Text class="text-[17px] font-bold text-foreground line-clamp-1">{props.collection.title}</Text>
-          <If when={props.collection.subtitle ?? null}>
-            {(subtitle) => <Text class="text-[12px] text-muted-foreground line-clamp-1">{subtitle()}</Text>}
-          </If>
-        </View>
-        <View class="size-8 shrink-0 items-center justify-center rounded-full bg-primary">
-          <Icon name={isMusic() ? "play" : "forward"} size="sm" tone="on-primary" />
-        </View>
+      <View class="absolute inset-x-0 bottom-0 flex-col gap-0.5 p-3">
+        <Text class="text-[17px] font-bold text-foreground line-clamp-1">{props.collection.title}</Text>
+        <If when={props.collection.subtitle ?? null}>
+          {(subtitle) => <Text class="text-[12px] text-muted-foreground line-clamp-1">{subtitle()}</Text>}
+        </If>
       </View>
     </View>
   );

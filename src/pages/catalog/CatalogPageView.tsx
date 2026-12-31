@@ -10,7 +10,6 @@ import {
   Badge,
   Button,
   Card,
-  Centered,
   Empty,
   formFactor,
   GAP,
@@ -19,12 +18,14 @@ import {
   ICON_NAMES,
   type IconName,
   IconButton,
-  Spinner,
+  ListSkeleton,
+  Skeleton,
   TabBarSpacer,
 } from "../../components/ui";
+import { posterSize } from "../../components/MediaPoster";
 import { t } from "../../core/i18n";
 import { errorMessage } from "../../core/lib";
-import { loadCatalogPage, type PluginInfo } from "../../core/plugins";
+import { cachedCatalogPage, loadCatalogPage, saveCatalogPage, type PluginInfo } from "../../core/plugins";
 import { playCatalogMusic, playLiveChannel, playMediaDirect } from "../../core/playback/direct";
 import { nav } from "../../router";
 
@@ -33,6 +34,8 @@ export interface CatalogPageViewProps {
   pageId: string;
   title?: string;
   onBack?: () => void;
+  /** The surrounding Page already shows the title: omit the duplicate in-content header. */
+  embedded?: boolean;
 }
 
 const iconName = (name?: string | null): IconName | null =>
@@ -49,6 +52,41 @@ function headerHeight(): number {
     default:
       return 160;
   }
+}
+
+function CatalogPageSkeleton(props: { compact: boolean }) {
+  const poster = posterSize();
+  if (props.compact) {
+    return (
+      <View class={`flex-col ${GAP.compact} ${gutterX()} py-2`} accessibilityElementsHidden>
+        <Skeleton class="h-4 w-56" round />
+        <ListSkeleton rows={6} leading title />
+      </View>
+    );
+  }
+  return (
+    <View class={`flex-col ${GAP.section} py-4`} accessibilityElementsHidden>
+      <View class={gutterX()}>
+        <Skeleton class="w-full rounded-(--radius)" style={{ height: 220 }} />
+      </View>
+      <View class={`flex-col ${GAP.compact}`}>
+        <View class={`flex-row items-center gap-2 ${gutterX()}`}>
+          <Skeleton class="h-8 w-24 rounded-full" />
+          <Skeleton class="h-8 w-20 rounded-full" />
+        </View>
+        <View class={`flex-row gap-3 overflow-hidden ${gutterX()}`}>
+          <Each of={[0, 1, 2, 3, 4, 5]} key="index">
+            {() => (
+              <View class="shrink-0 flex-col gap-1.5" style={{ width: poster.w }}>
+                <Skeleton class="rounded-(--radius-artwork)" style={{ width: poster.w, height: poster.h }} />
+                <Skeleton class="h-3 w-3/4" round />
+              </View>
+            )}
+          </Each>
+        </View>
+      </View>
+    </View>
+  );
 }
 
 function formatCountdown(ms: number): string {
@@ -72,12 +110,28 @@ export function CatalogPageView(props: CatalogPageViewProps) {
     options: { chip: chip(), sort: sort() },
   }));
 
-  const page = resource(source, async (input, info) => {
-    const options: Record<string, string> = {};
-    if (input.options.chip) options.chip = input.options.chip;
-    if (input.options.sort) options.sort = input.options.sort;
-    return loadCatalogPage(input.plugin, input.pageId, options, info.signal);
-  });
+  const initialPage = cachedCatalogPage(props.plugin, props.pageId, {});
+
+  const page = resource(
+    source,
+    async (input, info) => {
+      const options: Record<string, string> = {};
+      if (input.options.chip) options.chip = input.options.chip;
+      if (input.options.sort) options.sort = input.options.sort;
+      try {
+        const loaded = await loadCatalogPage(input.plugin, input.pageId, options, info.signal);
+        if (loaded) saveCatalogPage(input.plugin, input.pageId, options, loaded);
+        return loaded;
+      } catch (error) {
+        if (info.signal.aborted) throw error;
+        // A static catalog page already visited stays usable when the plugin's catalog refresh times out.
+        const cached = cachedCatalogPage(input.plugin, input.pageId, options);
+        if (cached) return cached;
+        throw error;
+      }
+    },
+    { initialValue: initialPage },
+  );
 
   effect(() => {
     if (page()?.template !== "campaign" || !page()?.countdownEnd) return;
@@ -124,12 +178,7 @@ export function CatalogPageView(props: CatalogPageViewProps) {
         </If>
 
         <If when={page.loading() && !page()}>
-          <Centered>
-            <View class="items-center gap-3">
-              <Spinner size="md" tone="muted" />
-              <Text class="text-[15px] text-muted-foreground">{t("common.loading")}</Text>
-            </View>
-          </Centered>
+          <CatalogPageSkeleton compact={!!props.embedded} />
         </If>
 
         <If when={page.error() !== undefined && !page()}>
@@ -145,7 +194,24 @@ export function CatalogPageView(props: CatalogPageViewProps) {
         <If when={page() !== null && page() !== undefined}>
           {() => (
             <>
+              {/* Embedded pages (opened through a titled Page) show only the metadata line; banners keep their artwork. */}
+              <If when={!!props.embedded && !(current().backdrop ?? null)}>
+                <If when={current().subtitle ?? current().description ?? null}>
+                  <View class={`flex-row flex-wrap items-center gap-x-3 gap-y-1 ${gutterX()}`}>
+                    <If when={current().subtitle ?? null}>
+                      {(subtitle) => <Text class="text-[14px] font-semibold text-primary">{subtitle()}</Text>}
+                    </If>
+                    <If when={current().description ?? null}>
+                      {(description) => (
+                        <Text class="text-[13px] text-muted-foreground line-clamp-1">{description()}</Text>
+                      )}
+                    </If>
+                  </View>
+                </If>
+              </If>
+
               {/* header / backdrop: channel pages mirror the compact ChannelPage title; other templates keep the banner/card header */}
+              <If when={!props.embedded || !!(current().backdrop ?? null)}>
               <View class={gutterX()}>
                 <If
                   when={current().template === "channel" && !(current().backdrop ?? null)}
@@ -192,6 +258,7 @@ export function CatalogPageView(props: CatalogPageViewProps) {
                   </View>
                 </If>
               </View>
+              </If>
 
               {/* chips + sorts */}
               <If when={current().chips.length > 0 || current().sorts.length > 0}>

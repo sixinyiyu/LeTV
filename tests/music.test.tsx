@@ -81,7 +81,7 @@ test("a music plugin can be installed, added as a source and played with lyrics"
   await app.waitFor("已添加音乐源「演示音乐」");
   await app.press("role:button[打开音乐] >> nth=0");
 
-  await app.waitFor("最近播放");
+  await app.waitFor("我的歌单");
   await app.type("text:搜索歌曲、歌手或专辑", "晴天");
   await app.press("role:button[搜索] >> nth=0");
   await app.waitFor("晴天");

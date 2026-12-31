@@ -82,3 +82,12 @@ export {
   type HomeCacheEntry,
   type HomeCacheMap,
 } from "./home-cache";
+export {
+  CATALOG_PAGE_CACHE_STORAGE_KEY,
+  cachedCatalogPage,
+  catalogPageCacheKey,
+  removeCatalogPageCache,
+  saveCatalogPage,
+  type CatalogPageCacheEntry,
+  type CatalogPageCacheMap,
+} from "./catalog-page-cache";

@@ -44,7 +44,7 @@ import {
 } from "../../components/ui";
 import { playCatalogMusic, playLiveChannel, playMediaDirect } from "../../core/playback/direct";
 import { watchHistory, type HistoryEntry } from "../../core/playback/history";
-import { mainRouteIsTop, nav, rootStack } from "../../router";
+import { nav } from "../../router";
 import { sectionKey, visibleSections } from "./logic";
 
 interface HomeSource {
@@ -271,9 +271,6 @@ export function HomePage() {
     if (plugin) playCatalogMusic(plugin.id, plugin.name, queue, index);
   };
 
-  // Keep the home data in memory, but release its image-heavy view tree while a pushed page is
-  // covering it (NavStack keeps pages mounted); returning re-mounts it from the retained sections.
-  const visibleOnTop = () => mainRouteIsTop(rootStack.routes());
   const refresh = () => home.refetch();
   const goPlugins = () => openSettingsSection("plugins");
   // The home "continue watching" row belongs to the active home source only; history from another
@@ -406,30 +403,31 @@ export function HomePage() {
     </View>
   );
 
+  // Keep the list mounted while pushed pages cover it: its scroll offset, measured rows and loaded
+  // images survive, so returning from a collection/detail page lands exactly where the user left.
   return (
-    <If when={visibleOnTop()} else={<View class="flex-1" />}>
-      <List
-        class="flex-1"
-        each={rows()}
-        keyExtractor={(section) => sectionKey(section)}
-        estimatedItemSize={320}
-        contentStyle={contentStyle()}
-        header={homeHeader}
-        footer={homeFooter}
-      >
-        {(section) => (
-          <SectionBlock
-            section={section()}
-            plugin={catalog()!}
-            onOpenList={openList}
-            onOpenMedia={openMedia}
-            onPlayMedia={playMedia}
-            onPlayLive={playLive}
-            onPlayMusic={playMusic}
-            onOpenPage={openPage}
-          />
-        )}
-      </List>
-    </If>
+    <List
+      testID="home-list"
+      class="flex-1"
+      each={rows()}
+      keyExtractor={(section) => sectionKey(section)}
+      estimatedItemSize={320}
+      contentStyle={contentStyle()}
+      header={homeHeader}
+      footer={homeFooter}
+    >
+      {(section) => (
+        <SectionBlock
+          section={section()}
+          plugin={catalog()!}
+          onOpenList={openList}
+          onOpenMedia={openMedia}
+          onPlayMedia={playMedia}
+          onPlayLive={playLive}
+          onPlayMusic={playMusic}
+          onOpenPage={openPage}
+        />
+      )}
+    </List>
   );
 }

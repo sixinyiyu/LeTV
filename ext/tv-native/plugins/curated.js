@@ -35,7 +35,9 @@
 // - metadata enrichment is done by the backend that produces the JSON; fields missing here stay empty
 
 const SCHEMA = "letv.curated/v1";
-const CACHE_TTL = 300;
+// Static curated documents change infrequently; a long HTTP cache keeps catalog.page() instant instead of
+// blocking on a slow network refresh while the user browses.
+const CACHE_TTL = 3600;
 const PAGE_SIZE = 20;
 const PLAYABLE_LAYOUTS = new Set(["hero", "posters", "backdrops", "row1", "row2", "row3", "row4", "list"]);
 
@@ -602,11 +604,10 @@ function collectionPage(catalog, channel, subject, rawCollection) {
     template: "topic",
     title,
     subtitle: text(raw.subtitle) || collectionSubtitle(kind, matched),
-    description:
-      text(raw.description) ||
-      (kind === "music" ? "点击任意歌曲即可播放" : kind === "live" ? "点击任意频道即可直接播放" : "点击影片查看详情并播放"),
     sections: [],
   };
+  const description = text(raw.description);
+  if (description) page.description = description;
   if (kind === "music") {
     page.sections = [{
       id: `${subject.id}:${collectionId}:tracks`,

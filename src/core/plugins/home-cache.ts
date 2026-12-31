@@ -16,7 +16,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function parseSection(raw: unknown): Section | null {
+export function parseSection(raw: unknown): Section | null {
   if (!isRecord(raw)) return null;
   if (typeof raw.id !== "string" || typeof raw.title !== "string" || typeof raw.layout !== "string") return null;
   const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);

@@ -25,6 +25,7 @@ export function CatalogPageRoute(props: { route: Route }) {
           plugin={plugin()!}
           pageId={props.route.pageId}
           title={props.route.title}
+          embedded
           onBack={formFactor() === "desktop" ? () => nav.pop() : undefined}
         />
       </If>
