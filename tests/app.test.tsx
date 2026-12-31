@@ -96,6 +96,11 @@ test("TV top navigation opens the favorites page and lists saved media", async (
       "letv.favorites.v1": JSON.stringify([
         {
           media: { id: "movie-demo", kind: "movie", title: "收藏演示电影", year: 2026, rating: 8.5 },
+          addedAt: 2,
+          pluginId: "curated",
+        },
+        {
+          media: { id: "movie-demo-2", kind: "movie", title: "收藏演示电影二", year: 2025, rating: 8.1 },
           addedAt: 1,
           pluginId: "curated",
         },
@@ -109,6 +114,67 @@ test("TV top navigation opens the favorites page and lists saved media", async (
   await app.waitFor("收藏演示电影");
   expect(app.shows("取消收藏收藏演示电影")).toBe(true);
   expect(app.shows("清空收藏")).toBe(true);
+
+  // Plan B: wide screens use two compact cards per row while keeping the per-card remove action.
+  const first = app.layout("role:button[收藏演示电影]");
+  const second = app.layout("role:button[收藏演示电影二]");
+  expect(first).not.toBeNull();
+  expect(second).not.toBeNull();
+  if (first && second) {
+    expect(second.y).toBe(first.y);
+    expect(second.x).toBeGreaterThan(first.x + first.width);
+    expect(first.height).toBeLessThan(140);
+  }
+});
+
+test("TV history uses a multi-column 16:9 card grid", async () => {
+  const app = await open("../App.tsx", {
+    locale: "zh-CN",
+    storage: {
+      "letv.tv-mode.v1": '"on"',
+      "letv.history.v1": JSON.stringify([
+        {
+          key: "demo:history-1",
+          pluginId: "curated",
+          mediaId: "history-1",
+          title: "历史演示一",
+          poster: null,
+          backdrop: null,
+          episodeName: "第 1 集",
+          progress: 120,
+          duration: 2400,
+          updatedAt: 2,
+        },
+        {
+          key: "demo:history-2",
+          pluginId: "curated",
+          mediaId: "history-2",
+          title: "历史演示二",
+          poster: null,
+          backdrop: null,
+          episodeName: "第 2 集",
+          progress: 600,
+          duration: 2400,
+          updatedAt: 1,
+        },
+      ]),
+    },
+    width: 1920,
+    height: 1080,
+  });
+  await app.waitFor("LeTV");
+  await app.press("role:button[观看历史] >> nth=0");
+  await app.waitFor("历史演示一");
+  const first = app.layout("role:button[历史演示一]");
+  const second = app.layout("role:button[历史演示二]");
+  expect(first).not.toBeNull();
+  expect(second).not.toBeNull();
+  if (first && second) {
+    expect(second.y).toBe(first.y);
+    expect(second.x).toBeGreaterThan(first.x + first.width);
+    expect(first.width).toBeLessThan(400);
+    expect(first.height).toBeLessThan(220);
+  }
 });
 
 test("favorites page shows its empty state", async () => {

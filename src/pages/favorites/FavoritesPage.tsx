@@ -1,6 +1,6 @@
 // 收藏页: media added from a detail page, persisted in `letv.favorites.v1`; selecting an entry opens its
-// detail page and the heart button removes it from the list.
-import { List, Text, View } from "nsh";
+// detail page and the heart button removes it from the list. The list uses compact two-column cards on wide screens.
+import { computed, List, signal, Text, View } from "nsh";
 import { AlertDialog } from "nsh/base";
 import { AppImage } from "../../components/AppImage";
 import {
@@ -8,7 +8,6 @@ import {
   Card,
   Empty,
   formFactor,
-  GAP,
   gutter,
   gutterX,
   IconButton,
@@ -21,6 +20,8 @@ import { findPluginById, homeCatalog } from "../../core/plugins";
 import { selectRootTab } from "../../core/prefs";
 import { nav } from "../../router";
 
+const LIST_GAP = 12;
+
 function favoriteMeta(record: FavoriteRecord): string {
   const media = record.media;
   const rating = typeof media.rating === "number" && Number.isFinite(media.rating) ? media.rating.toFixed(1) : null;
@@ -29,6 +30,18 @@ function favoriteMeta(record: FavoriteRecord): string {
 
 export function FavoritesPage() {
   const phone = () => formFactor() === "phone";
+  const width = signal(0);
+  const columns = computed(() => {
+    if (phone()) return 1;
+    const available = width() - gutter() * 2;
+    return available > 0 && available < 760 ? 1 : 2;
+  });
+  const cardWidth = computed(() => {
+    const available = width() - gutter() * 2;
+    if (available <= 0) return phone() ? 320 : 520;
+    const cols = columns();
+    return Math.max(240, Math.floor((available - LIST_GAP * (cols - 1)) / cols));
+  });
 
   const open = async (record: FavoriteRecord) => {
     const pluginId = record.pluginId ?? homeCatalog(uiLanguage())?.id ?? "";
@@ -81,54 +94,61 @@ export function FavoritesPage() {
         <List
           class="flex-1"
           each={favoriteItems()}
+          numColumns={columns()}
           keyExtractor={(record) => record.media.id}
-          estimatedItemSize={132}
+          estimatedItemSize={108}
           contentStyle={{
             paddingHorizontal: gutter(),
             paddingTop: 4,
             paddingBottom: 24,
-            rowGap: 12,
+            rowGap: LIST_GAP,
+            columnGap: LIST_GAP,
           }}
+          onLayout={({ bounds }) => width.set(bounds.size.width)}
           footer={() => <If when={phone()}><TabBarSpacer /></If>}
         >
           {(record) => {
             const media = () => record().media;
             return (
-              <Card padded>
-                <View class="flex-row items-center gap-4">
-                  <Pressable
-                    onPress={() => void open(record())}
-                    accessibilityLabel={media().title}
-                    class="min-w-0 flex-1 rounded-(--radius)"
-                  >
-                    <View class="flex-row items-center gap-4">
-                      <View class="w-[96px] h-[132px] shrink-0 overflow-hidden items-center justify-center rounded-(--radius) bg-secondary">
-                        <If when={media().poster ?? media().backdrop ?? null}>
-                          {(src) => (
-                            <AppImage src={src()} style={{ objectFit: "cover" }} class="w-full h-full" />
-                          )}
-                        </If>
+              <View style={{ width: cardWidth() }}>
+                <Card class="p-2.5">
+                  <View class="flex-row items-center gap-3">
+                    <Pressable
+                      onPress={() => void open(record())}
+                      accessibilityLabel={media().title}
+                      class="min-w-0 flex-1 rounded-(--radius)"
+                    >
+                      <View class="flex-row items-center gap-3">
+                        <View class="w-[64px] h-[84px] shrink-0 overflow-hidden items-center justify-center rounded-(--radius) bg-secondary">
+                          <If when={media().poster ?? media().backdrop ?? null}>
+                            {(src) => (
+                              <AppImage src={src()} style={{ objectFit: "cover" }} class="w-full h-full" />
+                            )}
+                          </If>
+                        </View>
+                        <View class="min-w-0 flex-1 flex-col gap-0.5">
+                          <Text class="text-[15px] font-semibold text-foreground line-clamp-1">{media().title}</Text>
+                          <If when={favoriteMeta(record())}>
+                            {(meta) => <Text class="text-[12px] text-muted-foreground line-clamp-1">{meta()}</Text>}
+                          </If>
+                          <If when={media().overview ?? null}>
+                            {(overview) => (
+                              <Text class="text-[12px] text-muted-foreground line-clamp-1">{overview()}</Text>
+                            )}
+                          </If>
+                        </View>
                       </View>
-                      <View class={`min-w-0 flex-1 flex-col ${GAP.tight}`}>
-                        <Text class="text-[17px] font-semibold text-foreground line-clamp-2">{media().title}</Text>
-                        <If when={favoriteMeta(record())}>
-                          {(meta) => <Text class="text-[13px] text-muted-foreground line-clamp-1">{meta()}</Text>}
-                        </If>
-                        <If when={media().overview ?? null}>
-                          {(overview) => <Text class="text-[13px] text-muted-foreground line-clamp-2">{overview()}</Text>}
-                        </If>
-                      </View>
-                    </View>
-                  </Pressable>
-                  <IconButton
-                    icon="heart"
-                    label={t("favorites.remove_label", { name: media().title })}
-                    tone="highlight"
-                    variant="ghost"
-                    onPress={() => removeFavorite(media().id)}
-                  />
-                </View>
-              </Card>
+                    </Pressable>
+                    <IconButton
+                      icon="heart"
+                      label={t("favorites.remove_label", { name: media().title })}
+                      tone="highlight"
+                      variant="ghost"
+                      onPress={() => removeFavorite(media().id)}
+                    />
+                  </View>
+                </Card>
+              </View>
             );
           }}
         </List>

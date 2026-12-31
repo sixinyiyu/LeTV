@@ -277,6 +277,7 @@ test("Le优选 falls back to a configured music source when a direct music URL f
         title: "Dancing Queen",
         artist: "ABBA",
         album: "Arrival",
+        artwork: "https://img.example.com/dancing.jpg",
         url: "https://music.example.com/dancing-queen.mp3",
       },
     ],
@@ -312,6 +313,10 @@ test("Le优选 falls back to a configured music source when a direct music URL f
   });
   expect(app.shows("Dancing Queen")).toBe(true);
   expect(app.shows("演示音乐")).toBe(false);
+  const recent = JSON.parse(app.storage()["letv.music-recent.v1"] ?? "[]") as {
+    item?: { title?: string; artwork?: string | null };
+  }[];
+  expect(recent[0]?.item?.artwork).toBe("https://img.example.com/dancing.jpg");
 });
 
 test("Le优选 shows name initials for cast without avatars and live channels without logos", async () => {

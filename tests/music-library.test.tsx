@@ -135,10 +135,18 @@ test("music home lists recent plays and playlists; recent rows can be deleted an
   expect(app.shows("通勤路上")).toBe(true);
   expect(app.shows("夜晚放松")).toBe(true);
 
+  // Plan A: artwork-less recent previews are compact cards instead of a large blank artwork slot.
+  const recentCard = app.layout("role:button[播放「歌曲一」]");
+  expect(recentCard?.width).toBe(214);
+  expect(recentCard?.height ?? 999).toBeLessThan(100);
+  expect(recentCard?.clipped).toBe(false);
+
   // "查看全部" shows the full list, including the sixth entry and the summary.
   await app.press("role:button[查看全部]");
   await app.waitFor("共 6 首 · 音乐首页展示最近 5 首");
   expect(app.shows("歌曲六")).toBe(true);
+  const recentRow = app.layout("role:button[播放「歌曲一」]");
+  expect(recentRow?.clipped).toBe(false);
 
   // Long-pressing a row opens the action sheet; deleting asks for confirmation first.
   app.onDialog((dialog) => {

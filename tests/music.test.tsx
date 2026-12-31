@@ -98,6 +98,9 @@ test("a music plugin can be installed, added as a source and played with lyrics"
   expect(app.enabled("role:button[暂停]")).toBe(false);
   await app.nativeEvent("id:music-player-native", "load", {});
   await app.waitUntil(() => app.enabled("role:button[暂停]"));
+  await app.nativeEvent("id:music-player-native", "progress", { currentTime: 10, duration: 269 });
+  await app.wait(600);
+  expect(app.layout("text:故事的小黄花")?.clipped).toBe(false);
   expect(app.shows("标准")).toBe(false);
   expect(app.shows("顺序播放")).toBe(false);
   expect(app.shows("演示音乐")).toBe(false);

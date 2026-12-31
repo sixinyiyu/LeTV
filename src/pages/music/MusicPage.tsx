@@ -143,6 +143,11 @@ function TrackArtwork(props: { track: MusicLibraryTrack; class?: string }) {
   );
 }
 
+function trackGlyph(track: MusicLibraryTrack): string {
+  const chars = Array.from(track.item.title.trim());
+  return (chars[0] ?? "♪").toUpperCase();
+}
+
 function PlaylistArtwork(props: { playlist: MusicPlaylist; class?: string }) {
   const artwork = () => props.playlist.tracks[0]?.item.artwork ?? null;
   const glyph = () => props.playlist.title.trim().slice(0, 1) || "♪";
@@ -180,27 +185,34 @@ function RecentCard(props: {
   const item = () => props.entry.item;
   return (
     <Pressable
-      class="w-[168px] shrink-0 rounded-(--radius)"
+      class="w-[214px] shrink-0 rounded-(--radius)"
       accessibilityLabel={t("music.play_track", { title: item().title })}
       onPress={props.onPress}
       onLongPress={props.onLongPress}
       onFocus={props.onFocus}
       onBlur={props.onBlur}
     >
-      <View class="flex-col gap-2 rounded-2xl border border-border bg-card p-2.5">
-        <View class="relative">
-          <TrackArtwork track={props.entry} class="h-[144px] w-full" />
-          <If when={props.unavailable}>
-            <View class="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-0.5">
-              <Text class="text-[10px] text-destructive">{t("music.track_unavailable")}</Text>
-            </View>
-          </If>
+      <View class="flex-row items-center gap-3 rounded-2xl border border-border bg-card px-3 py-2.5">
+        <If
+          when={item().artwork ?? null}
+          else={<View class="h-10 w-1 shrink-0 rounded-full bg-primary" />}
+        >
+          <TrackArtwork track={props.entry} class="size-10 shrink-0" />
+        </If>
+        <View class="min-w-0 flex-1 flex-col gap-0.5">
+          <Text class="text-[14px] font-semibold text-foreground line-clamp-1">{item().title}</Text>
+          <Text class="text-[12px] text-muted-foreground line-clamp-1">
+            {item().artist ?? t("music.unknown_artist")} · {props.entry.sourceName}
+          </Text>
+          <View class="flex-row items-center gap-1.5">
+            <Text class="min-w-0 text-[11px] text-muted-foreground line-clamp-1">
+              {formatPlayedAgo(props.entry.playedAt)}
+            </Text>
+            <If when={props.unavailable}>
+              <Text class="shrink-0 text-[10px] text-destructive">{t("music.track_unavailable")}</Text>
+            </If>
+          </View>
         </View>
-        <Text class="text-[14px] font-semibold text-foreground line-clamp-1">{item().title}</Text>
-        <Text class="text-[12px] text-muted-foreground line-clamp-1">
-          {item().artist ?? t("music.unknown_artist")} · {props.entry.sourceName}
-        </Text>
-        <Text class="text-[11px] text-muted-foreground line-clamp-1">{formatPlayedAgo(props.entry.playedAt)}</Text>
       </View>
     </Pressable>
   );
@@ -256,7 +268,18 @@ function TrackRow(props: {
     >
       <Card padded>
         <View class="flex-row items-center gap-3">
-          <TrackArtwork track={props.track} class="size-14 shrink-0" />
+          <If
+            when={item().artwork ?? null}
+            else={
+              <View class="h-14 w-7 shrink-0 items-center justify-center">
+                <View class="size-7 items-center justify-center rounded-lg bg-secondary">
+                  <Text class="text-[13px] font-bold text-muted-foreground">{trackGlyph(props.track)}</Text>
+                </View>
+              </View>
+            }
+          >
+            <TrackArtwork track={props.track} class="size-14 shrink-0" />
+          </If>
           <View class="min-w-0 flex-1 flex-col gap-0.5">
             <Text class="text-[16px] font-semibold text-foreground line-clamp-1">{item().title}</Text>
             <Text class="text-[13px] text-muted-foreground line-clamp-1">
@@ -440,13 +463,14 @@ export function MusicPage() {
         notice.set(t("music.match_none"));
         return;
       }
+      const fallbackArtwork = entry.item.artwork ?? null;
       const entries: MusicResult[] = candidates.map((candidate) => {
         const source = musicSources().find((item) => item.id === candidate.sourceId);
         return {
           source: source!,
           pluginId: candidate.pluginId,
           sourceName: candidate.sourceName,
-          item: candidate.item,
+          item: fallbackArtwork ? { ...candidate.item, artwork: fallbackArtwork } : candidate.item,
         };
       });
       playList(entries, 0);
@@ -475,11 +499,12 @@ export function MusicPage() {
         notice.set(t("music.match_none"));
         return;
       }
+      const fallbackArtwork = track.item.artwork ?? null;
       const items: MusicPlayItem[] = candidates.map((candidate) => ({
         sourceId: candidate.sourceId,
         pluginId: candidate.pluginId,
         sourceName: candidate.sourceName,
-        item: candidate.item,
+        item: fallbackArtwork ? { ...candidate.item, artwork: fallbackArtwork } : candidate.item,
       }));
       startMusicPlayback(track.item.title, items, 0);
       nav.openMusicPlayer();

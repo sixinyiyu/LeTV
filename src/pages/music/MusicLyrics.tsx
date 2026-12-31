@@ -32,15 +32,11 @@ function LyricLineText(props: {
   const activeColor = () => (props.warm ? "text-warning" : "text-scrim-foreground");
   const base = () =>
     `${size()} ${weight()} ${props.active ? activeColor() : "text-scrim-foreground/35"}`;
-  // The active line floats up and scales in; the line it replaces eases back to its resting size.
-  const scale = () => {
-    if (!props.active) return 1;
-    if (props.stage) return props.compact ? 1.34 : 1.42;
-    return 1.25;
-  };
+  // The active line floats up slightly; do not scale it, because scaling a left-aligned (or
+  // nearly full-width) line expands past its clipped row and hides its leading characters.
   const motionStyle = (): ViewStyle => {
     const style: ViewStyle = {
-      transform: [{ translateY: props.active ? -2 : 0 }, { scale: scale() }],
+      transform: [{ translateY: props.active ? -2 : 0 }],
     };
     return reduceMotion() ? style : { ...style, ...transition("transform", "move") };
   };

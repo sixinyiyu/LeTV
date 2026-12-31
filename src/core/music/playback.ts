@@ -144,7 +144,7 @@ export function musicSwitchTo(index: number): void {
  * against the configured music sources and switch the queue to the matched tracks, just like
  * video playback falls back to source matching.
  */
-export async function musicFallbackToMusicSources(): Promise<void> {
+export async function tryFetchMusicSources(): Promise<void> {
   const current = musicSession();
   const currentItem = musicCurrentItem();
   if (!current || !currentItem || musicFallbackBusy()) return;
@@ -172,11 +172,14 @@ export async function musicFallbackToMusicSources(): Promise<void> {
       musicError.set(t("music.match_none"));
       return;
     }
+    // Matched music sources often return search items without artwork; keep the cover the user
+    // already saw on the catalog/list page so the player does not lose it after falling back.
+    const fallbackArtwork = currentItem.item.artwork ?? null;
     const queue: MusicPlayItem[] = candidates.map((candidate) => ({
       sourceId: candidate.sourceId,
       pluginId: candidate.pluginId,
       sourceName: candidate.sourceName,
-      item: candidate.item,
+      item: fallbackArtwork ? { ...candidate.item, artwork: fallbackArtwork } : candidate.item,
     }));
     musicPendingSeek.set(null);
     musicPendingPaused.set(null);
@@ -290,7 +293,7 @@ export function musicHandleNativeError(message?: string, code?: string): void {
   const currentItem = musicCurrentItem();
   musicLoadedKey.set(null);
   if (currentItem && directMusicMedia(currentItem.item)) {
-    void musicFallbackToMusicSources();
+    void tryFetchMusicSources();
     return;
   }
   musicError.set(message ?? code ?? t("common.failed"));
