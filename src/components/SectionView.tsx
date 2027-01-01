@@ -1,6 +1,6 @@
 // Renders one normalized catalog `Section` with the layout its plugin chose. Sizes follow the active form
 // factor (TV 10-foot, desktop, tablet, phone); cards are Pressable so the TV remote can focus them.
-import { Scroll, signal, Text, View } from "nsh";
+import { Scroll, signal, Text, View, windowSize } from "nsh";
 import type { CollectionCard, Fact, LiveChannel, Media, MusicItem, Person, Section, Tile } from "tv-native";
 import { t } from "../core/i18n";
 import { musicSession } from "../core/music/session";
@@ -8,7 +8,7 @@ import { playbackSession } from "../core/playback/session";
 import { sectionShowsSeeAll } from "../core/plugins/section-content";
 import { AppImage } from "./AppImage";
 import { ChannelLogo } from "./ChannelLogo";
-import { MediaPoster, mediaMeta, posterSize } from "./MediaPoster";
+import { cardLineHeight, MediaPoster, mediaMeta, posterSize } from "./MediaPoster";
 import { POSTER_GRID_GAP, posterGridMetrics } from "./poster-grid-layout";
 import {
   Card,
@@ -19,6 +19,7 @@ import {
   ICON_NAMES,
   type IconName,
   Pressable,
+  SPACE,
 } from "./ui";
 
 export interface SectionViewProps {
@@ -260,10 +261,14 @@ function BackdropCard(props: { media: Media; onPress?: () => void }) {
           )}
         </If>
       </View>
-      <Text class="text-[14px] font-semibold text-foreground line-clamp-2">{props.media.title}</Text>
-      <If when={mediaMeta(props.media)}>
-        {(meta) => <Text class="text-[12px] text-muted-foreground">{meta()}</Text>}
-      </If>
+      <View style={{ height: cardLineHeight(14) * 2 }}>
+        <Text class="text-[14px] font-semibold text-foreground line-clamp-2">{props.media.title}</Text>
+      </View>
+      <View style={{ height: cardLineHeight(12) }}>
+        <If when={mediaMeta(props.media)}>
+          {(meta) => <Text class="text-[12px] text-muted-foreground line-clamp-1">{meta()}</Text>}
+        </If>
+      </View>
     </View>
   );
   return props.onPress ? (
@@ -541,16 +546,20 @@ function MusicCard(props: { item: MusicItem; width?: number; onPress?: () => voi
           )}
         </If>
       </View>
-      <Text class="mt-1.5 font-semibold text-foreground line-clamp-2" style={{ fontSize: size().title }}>
-        {props.item.title}
-      </Text>
-      <If when={musicMeta(props.item)}>
-        {(meta) => (
-          <Text class="text-muted-foreground line-clamp-1" style={{ fontSize: size().sub }}>
-            {meta()}
-          </Text>
-        )}
-      </If>
+      <View class="mt-1.5" style={{ height: cardLineHeight(size().title) * 2 }}>
+        <Text class="font-semibold text-foreground line-clamp-2" style={{ fontSize: size().title }}>
+          {props.item.title}
+        </Text>
+      </View>
+      <View style={{ height: cardLineHeight(size().sub) }}>
+        <If when={musicMeta(props.item)}>
+          {(meta) => (
+            <Text class="text-muted-foreground line-clamp-1" style={{ fontSize: size().sub }}>
+              {meta()}
+            </Text>
+          )}
+        </If>
+      </View>
     </View>
   );
   return props.onPress ? (
@@ -611,7 +620,14 @@ function collectionCardWidth(): number {
   }
 }
 
-function CollectionTile(props: { collection: CollectionCard; onPress?: () => void }) {
+function CollectionTile(props: {
+  collection: CollectionCard;
+  onPress?: () => void;
+  /** Explicit card width for responsive grids; omitted keeps the form factor's fixed shelf width. */
+  width?: number;
+  /** Two-column phone cards trade some artwork height and type scale for readable labels. */
+  compact?: boolean;
+}) {
   const isMusic = () => props.collection.kind === "music";
   const isLive = () => props.collection.kind === "live";
   const images = () => {
@@ -626,8 +642,9 @@ function CollectionTile(props: { collection: CollectionCard; onPress?: () => voi
   const badgeClass = () => (isLive() ? "bg-destructive" : "bg-primary");
   const badgeTextClass = () => (isLive() ? "text-white" : "text-primary-foreground");
   const badgeIconTone = () => (isLive() ? "on-scrim" : "on-primary");
-  const width = () => collectionCardWidth();
-  const height = () => Math.round(width() * 0.56);
+  const compact = () => props.compact ?? false;
+  const width = () => props.width ?? collectionCardWidth();
+  const height = () => Math.round(width() * (compact() ? 0.64 : 0.56));
   const body = (
     <View class="relative overflow-hidden rounded-(--radius) bg-secondary" style={{ width: width(), height: height() }}>
       <If
@@ -718,9 +735,15 @@ function CollectionTile(props: { collection: CollectionCard; onPress?: () => voi
         <Text class={`text-[11px] font-bold ${badgeTextClass()}`}>{badge()}</Text>
       </View>
       <View class="absolute inset-x-0 bottom-0 flex-col gap-0.5 p-3">
-        <Text class="text-[17px] font-bold text-foreground line-clamp-1">{props.collection.title}</Text>
+        <Text class={`${compact() ? "text-[15px]" : "text-[17px]"} font-bold text-foreground line-clamp-1`}>
+          {props.collection.title}
+        </Text>
         <If when={props.collection.subtitle ?? null}>
-          {(subtitle) => <Text class="text-[12px] text-muted-foreground line-clamp-1">{subtitle()}</Text>}
+          {(subtitle) => (
+            <Text class={`${compact() ? "text-[11px]" : "text-[12px]"} text-muted-foreground line-clamp-1`}>
+              {subtitle()}
+            </Text>
+          )}
         </If>
       </View>
     </View>
@@ -738,23 +761,65 @@ function CollectionsRow(props: {
   collections: CollectionCard[];
   onOpenPage?: (pageId: string, title: string) => void;
 }) {
+  const measured = signal(0);
+  const grid = () => formFactor() === "phone" || formFactor() === "tablet";
+  const columns = () => Math.min(2, Math.max(1, props.collections.length));
+  // Fall back to the window-derived content width until the first layout pass reports the real one.
+  const available = () => {
+    if (measured() > 0) return measured();
+    const gutter = formFactor() === "tablet" ? 96 : 32;
+    return Math.max(1, windowSize().width - gutter);
+  };
+  const tileWidth = () => {
+    const raw = (available() - SPACE.element * (columns() - 1)) / columns();
+    // A single collection on a tablet should read as a card, not a full-width billboard.
+    return formFactor() === "tablet" ? Math.min(raw, 520) : raw;
+  };
   return (
-    <Scroll horizontal class="w-full" scrollbar={false}>
-      <View class={`flex-row ${GAP.element} py-1`}>
-        <Each of={props.collections} key={(item) => item.id}>
-          {(item) => (
-            <CollectionTile
-              collection={item()}
-              onPress={
-                item().page && props.onOpenPage
-                  ? () => props.onOpenPage?.(item().page ?? "", item().title)
-                  : undefined
-              }
-            />
+    <If
+      when={grid()}
+      else={
+        <Scroll horizontal class="w-full" scrollbar={false}>
+          <View class={`flex-row ${GAP.element} py-1`}>
+            <Each of={props.collections} key={(item) => item.id}>
+              {(item) => (
+                <CollectionTile
+                  collection={item()}
+                  onPress={
+                    item().page && props.onOpenPage
+                      ? () => props.onOpenPage?.(item().page ?? "", item().title)
+                      : undefined
+                  }
+                />
+              )}
+            </Each>
+          </View>
+        </Scroll>
+      }
+    >
+      <View class={`flex-col ${GAP.element}`} onLayout={({ bounds }) => measured.set(bounds.size.width)}>
+        <Each of={chunkRows(props.collections, columns())} key="index">
+          {(row) => (
+            <View class={`flex-row items-start ${GAP.element}`}>
+              <Each of={row()} key={(item) => item.id}>
+                {(item) => (
+                  <CollectionTile
+                    collection={item()}
+                    width={tileWidth()}
+                    compact={tileWidth() < 200}
+                    onPress={
+                      item().page && props.onOpenPage
+                        ? () => props.onOpenPage?.(item().page ?? "", item().title)
+                        : undefined
+                    }
+                  />
+                )}
+              </Each>
+            </View>
           )}
         </Each>
       </View>
-    </Scroll>
+    </If>
   );
 }
 

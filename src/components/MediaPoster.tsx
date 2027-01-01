@@ -1,6 +1,6 @@
 // A poster card (2:3) reused by the dynamic home rows, content channel grids and catalog lists.
 // Its size follows the active form factor: 156×216 on TV, 126×162 on desktop, 140×190 on tablet, 112×155 on phone.
-import { Text, View } from "nsh";
+import { fontScale, Text, View } from "nsh";
 import { AppImage } from "./AppImage";
 import type { Media } from "tv-native";
 import { formFactor } from "./ui";
@@ -27,6 +27,11 @@ export function posterSize(): PosterSize {
 }
 
 /** The one-line metadata under a title: "2024 · 8.1". */
+/** One line-box of card label text; follows the system text scale so reserved slots stay readable. */
+export function cardLineHeight(fontSize: number): number {
+  return Math.ceil(fontSize * 1.5 * Math.max(1, fontScale()));
+}
+
 export function mediaMeta(media: Media): string {
   const parts: string[] = [];
   if (media.year) parts.push(media.year);
@@ -71,16 +76,22 @@ export function MediaPoster(props: { media: Media; rank?: number; width?: number
           )}
         </If>
       </View>
-      <Text class="mt-1.5 font-semibold text-foreground line-clamp-2" style={{ fontSize: size().title }}>
-        {props.media.title}
-      </Text>
-      <If when={mediaMeta(props.media)}>
-        {(meta) => (
-          <Text class="text-muted-foreground line-clamp-1" style={{ fontSize: size().sub }}>
-            {meta()}
-          </Text>
-        )}
-      </If>
+      {/* Reserve both the title and metadata rows so cards stay the same height when a
+          neighbor wraps to a second line or has no metadata at all. */}
+      <View class="mt-1.5" style={{ height: cardLineHeight(size().title) * 2 }}>
+        <Text class="font-semibold text-foreground line-clamp-2" style={{ fontSize: size().title }}>
+          {props.media.title}
+        </Text>
+      </View>
+      <View style={{ height: cardLineHeight(size().sub) }}>
+        <If when={mediaMeta(props.media)}>
+          {(meta) => (
+            <Text class="text-muted-foreground line-clamp-1" style={{ fontSize: size().sub }}>
+              {meta()}
+            </Text>
+          )}
+        </If>
+      </View>
     </View>
   );
 }

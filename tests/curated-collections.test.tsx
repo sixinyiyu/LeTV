@@ -213,3 +213,100 @@ test("returning from a collection detail restores the home scroll offset", async
   expect(app.shows("底部合集卡片")).toBe(true);
   expect(app.layout("text:滚动专题 1")?.y).toBe(scrolledY);
 });
+
+function collectionsDocument(count: number) {
+  const collections = Array.from({ length: count }, (_, index) => ({
+    id: `collection-${index + 1}`,
+    title: `测试合集 ${index + 1}`,
+    kind: "movie",
+    itemIds: ["movie-one", "movie-two"],
+  }));
+  return {
+    ...DOCUMENT,
+    channels: [
+      {
+        ...DOCUMENT.channels[0],
+        subjects: [
+          {
+            ...DOCUMENT.channels[0].subjects[0],
+            widgets: [
+              {
+                ...DOCUMENT.channels[0].subjects[0].widgets[0],
+                collections,
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+}
+
+async function phoneCollections(count: number) {
+  const url = `${CURATED_URL}?collections=${count}`;
+  return open("../App.tsx", {
+    locale: "zh-CN",
+    storage: {
+      "letv.plugin-home-catalog.v1": '"curated"',
+      "letv.plugin-configs.v1": JSON.stringify({ curated: { url } }),
+    },
+    network: { [`GET ${url}`]: { body: collectionsDocument(count) } },
+    width: 360,
+    height: 800,
+  });
+}
+
+test("phone collection cards fill two columns without horizontal scrolling", async () => {
+  const app = await open("../App.tsx", {
+    locale: "zh-CN",
+    storage: STORAGE,
+    network: NETWORK,
+    width: 360,
+    height: 800,
+  });
+  await app.waitFor("怀旧经典-合集");
+  const first = app.layout("role:button[大决战系列]");
+  const second = app.layout("role:button[F.I.R（飞儿乐团）]");
+  expect(first).not.toBeNull();
+  expect(second).not.toBeNull();
+  if (first && second) {
+    expect(second.y).toBe(first.y);
+    expect(first.width).toBeGreaterThan(150);
+    expect(first.width).toBeLessThan(166);
+    expect(second.x + second.width).toBeLessThanOrEqual(360 - 16 + 1);
+    expect(first.clipped).toBe(false);
+    expect(second.clipped).toBe(false);
+  }
+});
+
+test("phone collection cards wrap in two columns and a single card spans the row", async () => {
+  const four = await phoneCollections(4);
+  await four.waitFor("怀旧经典-合集");
+  const first = four.layout("role:button[测试合集 1]");
+  const second = four.layout("role:button[测试合集 2]");
+  const third = four.layout("role:button[测试合集 3]");
+  const fourth = four.layout("role:button[测试合集 4]");
+  expect(first).not.toBeNull();
+  expect(second).not.toBeNull();
+  expect(third).not.toBeNull();
+  expect(fourth).not.toBeNull();
+  if (first && second && third && fourth) {
+    expect(second.y).toBe(first.y);
+    expect(fourth.y).toBe(third.y);
+    expect(third.y).toBeGreaterThan(first.y);
+    expect(third.x).toBe(first.x);
+    expect(fourth.x).toBe(second.x);
+    expect(fourth.x + fourth.width).toBeLessThanOrEqual(360 - 16 + 1);
+  }
+
+  const one = await phoneCollections(1);
+  await one.waitFor("怀旧经典-合集");
+  const single = one.layout("role:button[测试合集 1]");
+  expect(single).not.toBeNull();
+  if (single) {
+    expect(single.x).toBe(16);
+    expect(single.width).toBeGreaterThan(320);
+    expect(single.x + single.width).toBeLessThanOrEqual(360 - 16 + 1);
+    expect(single.clipped).toBe(false);
+  }
+});
