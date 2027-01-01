@@ -555,7 +555,8 @@ test("video player seeks when dragging the progress slider", async () => {
   expect(app.shows("01:00")).toBe(true);
   expect(app.count("id:video-progress")).toBe(1);
 
-  expect(app.enabled("role:button[+10s]")).toBe(true);
+  expect(app.count("role:button[-10s]")).toBe(0);
+  expect(app.count("role:button[+10s]")).toBe(0);
   const before = (app.nativeCommands("id:player-native") ?? []).filter((command) => command.name === "seek").length;
   expect(app.count("role:adjustable[播放进度]")).toBe(1);
   await app.drag("role:adjustable[播放进度]", { x: 120 });
@@ -581,7 +582,7 @@ test("video player shows quality control only for multi-quality streams", async 
   await app.press("可拖动视频");
   await app.waitFor("id:video-progress");
   await app.nativeEvent("id:player-native", "load", {});
-  expect(app.count("role:button[倍速 1x]")).toBe(0);
+  expect(app.count("role:button[倍速 1x]")).toBe(1);
   expect(app.count("role:button[清晰度 自动]")).toBe(0);
 
   // Options live in the playback-settings sheet; quality only appears once multiple qualities are reported.

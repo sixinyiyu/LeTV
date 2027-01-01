@@ -36,6 +36,14 @@
     "en": "Playlist",
     "zh": "播放列表"
   },
+  "playback.fullscreen": {
+    "en": "Fullscreen",
+    "zh": "全屏"
+  },
+  "playback.exit_fullscreen": {
+    "en": "Exit fullscreen",
+    "zh": "退出全屏"
+  },
   "playback.resolving": {
     "en": "Resolving stream",
     "zh": "正在解析播放地址"

@@ -18,6 +18,7 @@ import {
   type PlaybackSession,
 } from "../../core/playback/session";
 import { listPlugins, resolveSourceUrl } from "../../core/plugins";
+import { setScreenOrientations } from "../../core/prefs";
 import { findPlaybackSource } from "../../core/sources";
 import { nav, rootStack } from "../../router";
 
@@ -146,6 +147,7 @@ export function PlayerPage() {
   };
   const meta = () => session()?.media?.subtitle ?? "";
   const paused = signal(false);
+  const fullscreen = signal(false);
   const showPlaylist = signal(false);
   const showSettings = signal(false);
   const controlsVisible = signal(true);
@@ -182,6 +184,24 @@ export function PlayerPage() {
     rateIndex.set(index);
     playerRef?.command("rate", rates[index] ?? 1);
   };
+  const qualityValueLabel = () =>
+    qualityOptions().find((option) => option.id === qualityChoice())?.label ?? t("playback.quality_auto");
+  const cycleRate = () => {
+    const next = rates[(rateIndex() + 1) % rates.length];
+    if (next !== undefined) chooseRate(next);
+  };
+  const cycleQuality = () => {
+    const options = qualityOptions();
+    if (options.length < 2) return;
+    const currentIndex = options.findIndex((option) => option.id === qualityChoice());
+    const next = options[(currentIndex + 1) % options.length];
+    if (next) chooseQuality(next.id);
+  };
+  effect(() => {
+    if (!compact() || !fullscreen()) return;
+    setScreenOrientations(["landscape"]);
+    return () => setScreenOrientations(null);
+  });
   const buffering = signal(false);
   const error = signal<string | null>(null);
   /** The playback key the native player has reported loaded; a new episode/media key starts unloaded. */
@@ -356,6 +376,7 @@ export function PlayerPage() {
     scheduleControlsHide();
     return clearControlsTimer;
   });
+  const hasEpisodeNav = () => (session()?.items.length ?? 0) > 1;
   const canPrev = () => (session()?.index ?? 0) > 0;
   const canNext = () => {
     const current = session();
@@ -438,7 +459,7 @@ export function PlayerPage() {
     <Page
       title={session()?.title ?? t("playback.playing")}
       bar="none"
-      popOnBack={!showPlaylist() && !showSettings()}
+      popOnBack={!showPlaylist() && !showSettings() && !fullscreen()}
       onBackPress={() => {
         if (showPlaylist()) {
           showPlaylist.set(false);
@@ -446,6 +467,10 @@ export function PlayerPage() {
         }
         if (showSettings()) {
           showSettings.set(false);
+          return;
+        }
+        if (fullscreen()) {
+          fullscreen.set(false);
           return;
         }
         leave();
@@ -585,7 +610,13 @@ export function PlayerPage() {
                     variant="ghost"
                     tone="on-scrim"
                     size={compact() ? "sm" : "md"}
-                    onPress={leave}
+                    onPress={() => {
+                      if (fullscreen()) {
+                        fullscreen.set(false);
+                        return;
+                      }
+                      leave();
+                    }}
                   />
                   <View class="min-w-0 flex-1 flex-col gap-0.5">
                     <Text class={`${compact() ? "text-[16px]" : "text-[20px]"} font-bold text-foreground line-clamp-1`}>
@@ -600,6 +631,16 @@ export function PlayerPage() {
                       </If>
                     </View>
                   </View>
+                  <If when={compact()}>
+                    <IconButton
+                      icon={fullscreen() ? "fullscreen-exit" : "fullscreen"}
+                      label={fullscreen() ? t("playback.exit_fullscreen") : t("playback.fullscreen")}
+                      variant="scrim"
+                      tone="on-scrim"
+                      size="sm"
+                      onPress={() => fullscreen.set(!fullscreen())}
+                    />
+                  </If>
                   <IconButton
                     icon="gear"
                     label={t("playback.settings")}
@@ -679,77 +720,122 @@ export function PlayerPage() {
                       {formatTime(duration())}
                     </Text>
                   </View>
-                  <View class={`flex-row items-center ${compact() ? "justify-center gap-2" : "justify-between gap-3"}`}>
-                    <If when={!compact()}>
-                      <View class="flex-row items-center gap-2">
-                        <IconButton
-                          icon="volume"
-                          label={muted() ? t("playback.unmute") : t("playback.mute")}
-                          variant="scrim"
-                          onPress={() => muted.set(!muted())}
-                        />
-                      </View>
-                    </If>
-                    <View class="flex-row items-center justify-center gap-2">
-                      <IconButton
-                        icon="skip-back"
-                        label={t("playback.prev")}
-                        variant="scrim"
-                        size={compact() ? "sm" : "md"}
-                        disabled={controlsDisabled() || (!tv() && !canPrev())}
-                        onPress={prevEpisode}
-                        onLongPress={tv() ? () => seekBy(-10) : undefined}
-                      />
-                      <Button label="-10s" size="sm" variant="secondary" disabled={seekDisabled()} onPress={() => seekBy(-10)} />
-                      <IconButton
-                        icon={paused() ? "play" : "pause"}
-                        label={paused() ? t("playback.resume") : t("playback.pause")}
-                        variant={paused() ? "scrim" : "glass"}
-                        size="lg"
-                        tone={paused() ? "on-scrim" : "on-primary"}
-                        disabled={controlsDisabled()}
-                        class={paused() ? "border-primary/70" : "bg-primary hover:bg-primary/90 active:bg-primary/80"}
-                        onPress={togglePause}
-                      />
-                      <Button label="+10s" size="sm" variant="secondary" disabled={seekDisabled()} onPress={() => seekBy(10)} />
-                      <IconButton
-                        icon="skip-forward"
-                        label={t("playback.next")}
-                        variant="scrim"
-                        size={compact() ? "sm" : "md"}
-                        disabled={controlsDisabled() || (!tv() && !canNext())}
-                        onPress={nextEpisode}
-                        onLongPress={tv() ? () => seekBy(10) : undefined}
-                      />
-                    </View>
-                    <If when={!compact()}>
-                      <View class="flex-row items-center gap-2">
-                        <If when={tv()}>
+                  <If
+                    when={compact()}
+                    else={
+                      <View class="flex-row items-center justify-between gap-3">
+                        <View class="flex-row items-center gap-2">
                           <IconButton
-                            icon="list"
-                            label={t("playback.playlist")}
+                            icon={muted() ? "volume-mute" : "volume"}
+                            label={muted() ? t("playback.unmute") : t("playback.mute")}
                             variant="scrim"
-                            onPress={() => {
-                              showSettings.set(false);
-                              showPlaylist.set(true);
-                            }}
+                            onPress={() => muted.set(!muted())}
+                          />
+                        </View>
+                        <View class="flex-row items-center justify-center gap-2">
+                          <IconButton
+                            icon="skip-back"
+                            label={t("playback.prev")}
+                            variant="scrim"
+                            disabled={controlsDisabled() || (!tv() && !canPrev())}
+                            onPress={prevEpisode}
+                            onLongPress={tv() ? () => seekBy(-10) : undefined}
+                          />
+                          <Button label="-10s" size="sm" variant="secondary" disabled={seekDisabled()} onPress={() => seekBy(-10)} />
+                          <IconButton
+                            icon={paused() ? "play" : "pause"}
+                            label={paused() ? t("playback.resume") : t("playback.pause")}
+                            variant={paused() ? "scrim" : "glass"}
+                            size="lg"
+                            tone={paused() ? "on-scrim" : "on-primary"}
+                            disabled={controlsDisabled()}
+                            class={paused() ? "border-primary/70" : "bg-primary hover:bg-primary/90 active:bg-primary/80"}
+                            onPress={togglePause}
+                          />
+                          <Button label="+10s" size="sm" variant="secondary" disabled={seekDisabled()} onPress={() => seekBy(10)} />
+                          <IconButton
+                            icon="skip-forward"
+                            label={t("playback.next")}
+                            variant="scrim"
+                            disabled={controlsDisabled() || (!tv() && !canNext())}
+                            onPress={nextEpisode}
+                            onLongPress={tv() ? () => seekBy(10) : undefined}
+                          />
+                        </View>
+                        <View class="flex-row items-center gap-2">
+                          <If when={tv()}>
+                            <IconButton
+                              icon="list"
+                              label={t("playback.playlist")}
+                              variant="scrim"
+                              onPress={() => {
+                                showSettings.set(false);
+                                showPlaylist.set(true);
+                              }}
+                            />
+                          </If>
+                        </View>
+                      </View>
+                    }
+                  >
+                    <View class="flex-col gap-2">
+                      <View class="flex-row items-center justify-center gap-4">
+                        <If when={hasEpisodeNav()}>
+                          <IconButton
+                            icon="skip-back"
+                            label={t("playback.prev")}
+                            variant="scrim"
+                            size="sm"
+                            disabled={controlsDisabled() || !canPrev()}
+                            onPress={prevEpisode}
+                          />
+                        </If>
+                        <IconButton
+                          icon={paused() ? "play" : "pause"}
+                          label={paused() ? t("playback.resume") : t("playback.pause")}
+                          variant={paused() ? "scrim" : "glass"}
+                          size="md"
+                          tone={paused() ? "on-scrim" : "on-primary"}
+                          disabled={controlsDisabled()}
+                          class={paused() ? "border-primary/70" : "bg-primary hover:bg-primary/90 active:bg-primary/80"}
+                          onPress={togglePause}
+                        />
+                        <If when={hasEpisodeNav()}>
+                          <IconButton
+                            icon="skip-forward"
+                            label={t("playback.next")}
+                            variant="scrim"
+                            size="sm"
+                            disabled={controlsDisabled() || !canNext()}
+                            onPress={nextEpisode}
                           />
                         </If>
                       </View>
-                    </If>
-                  </View>
-                  <If when={compact()}>
-                    <View class="flex-row items-center justify-between pt-1">
-                      <View class="flex-row items-center gap-2">
+                      <View class="flex-row items-center justify-between gap-2">
+                        <View class="flex-row items-center gap-2">
+                          <Button
+                            label={t("playback.speed_value", { rate: rateText(rate()) })}
+                            size="sm"
+                            variant="secondary"
+                            onPress={cycleRate}
+                          />
+                          <If when={qualityHeights().length >= 2}>
+                            <Button
+                              label={t("playback.quality_value", { quality: qualityValueLabel() })}
+                              size="sm"
+                              variant="secondary"
+                              onPress={cycleQuality}
+                            />
+                          </If>
+                        </View>
                         <IconButton
-                          icon="volume"
+                          icon={muted() ? "volume-mute" : "volume"}
                           label={muted() ? t("playback.unmute") : t("playback.mute")}
                           variant="scrim"
                           size="sm"
                           onPress={() => muted.set(!muted())}
                         />
                       </View>
-                      <Text class="text-[11px] text-muted-foreground line-clamp-1">{item()?.episodeName ?? ""}</Text>
                     </View>
                   </If>
                 </View>
@@ -767,7 +853,7 @@ export function PlayerPage() {
                           <View class="flex-1" />
                         </Pressable>
                         <View
-                          class={`bg-background ${side() ? "h-full w-[420px] border-l border-border" : "max-h-[72%] w-full rounded-t-2xl border-t border-border"}`}
+                          class={`bg-background ${side() ? "h-full w-[420px] border-l border-border" : "h-[60%] w-full rounded-t-2xl border-t border-border"}`}
                         >
                           <View class="flex-row items-center justify-between border-b border-border px-5 py-4">
                             <View class="min-w-0 flex-1 flex-col gap-0.5">

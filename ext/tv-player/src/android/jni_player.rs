@@ -57,7 +57,7 @@ pub extern "system" fn Java_com_tv_player_TvPlayerView_nativeEvent<'local>(
 }
 
 /// Helper to borrow a live [`AndroidEngine`] from a Java `long` handle.
-unsafe fn engine_ref<'a>(handle: jlong) -> Option<&'a AndroidEngine> {
+pub(super) unsafe fn engine_ref<'a>(handle: jlong) -> Option<&'a AndroidEngine> {
     if handle == 0 {
         None
     } else {

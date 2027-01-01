@@ -162,6 +162,14 @@ impl NativeComponent for Player {
                 let flag = value.and_then(JsonValue::as_bool).unwrap_or(false);
                 call_void(env, view, method, "(Z)V", &[JValue::Bool(u8::from(flag))]);
             }
+            "muted" => {
+                let flag = value.and_then(JsonValue::as_bool).unwrap_or(false);
+                if let Some(handle) = mpv_handle(env, view)
+                    && let Some(android_engine) = unsafe { jni_player::engine_ref(handle) }
+                {
+                    android_engine.engine().set_mute(flag);
+                }
+            }
             _ => {}
         }
     }
@@ -246,6 +254,12 @@ impl Drop for Player {
             std::mem::forget(sink);
         }
     }
+}
+
+/// Reads the live `MpvEngine` handle Java stores on `TvPlayerView` (0 before creation/release).
+fn mpv_handle(env: &mut JNIEnv<'_>, view: &JObject<'_>) -> Option<jlong> {
+    let handle = env.get_field(view, "mpvHandle", "J").ok()?.j().ok()?;
+    if handle == 0 { None } else { Some(handle) }
 }
 
 /// Loads `TvPlayerView` through the shared app ClassLoader cache and instantiates it.
