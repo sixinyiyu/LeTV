@@ -131,10 +131,7 @@ impl RemoteInput {
         {
             sessions().remove(&id);
             session.stopped.store(true, Ordering::Release);
-            return Err(tr!(
-                "remote_input.failed",
-                reason = error.to_string()
-            ));
+            return Err(tr!("remote_input.failed", reason = error.to_string()));
         }
         Ok(RemoteInputSession {
             id,
@@ -193,7 +190,8 @@ fn prune_sessions() {
     let now = Instant::now();
     sessions().retain(|_, session| {
         let state = session.state();
-        state.status == "received" || (!session.stopped.load(Ordering::Acquire) && now < session.expires_at)
+        state.status == "received"
+            || (!session.stopped.load(Ordering::Acquire) && now < session.expires_at)
     });
 }
 
@@ -360,7 +358,11 @@ fn read_request(stream: &mut TcpStream) -> Result<Request, Response> {
             break position + 4;
         }
         if data.len() > MAX_HEADER_BYTES {
-            return Err(Response::text(431, "Request Header Fields Too Large", "headers too large"));
+            return Err(Response::text(
+                431,
+                "Request Header Fields Too Large",
+                "headers too large",
+            ));
         }
     };
     let head = std::str::from_utf8(&data[..header_end - 4])
@@ -378,10 +380,10 @@ fn read_request(stream: &mut TcpStream) -> Result<Request, Response> {
         .to_owned();
     let mut content_length = 0usize;
     for line in lines {
-        if let Some((name, value)) = line.split_once(':') {
-            if name.trim().eq_ignore_ascii_case("content-length") {
-                content_length = value.trim().parse().unwrap_or(usize::MAX);
-            }
+        if let Some((name, value)) = line.split_once(':')
+            && name.trim().eq_ignore_ascii_case("content-length")
+        {
+            content_length = value.trim().parse().unwrap_or(usize::MAX);
         }
     }
     if content_length > MAX_BODY_BYTES {
