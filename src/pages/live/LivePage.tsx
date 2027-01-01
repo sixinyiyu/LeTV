@@ -2,7 +2,7 @@
 // Layout: a player + channel browser; wide screens put groups/channels in a left column, phones show the
 // player on top and grouped channels below. Playback uses the native player with `live: true` so seek and
 // watch-progress history stay disabled.
-import { computed, effect, List, lifecycle, resource, signal, Text, View } from "nsh";
+import { computed, effect, List, lifecycle, resource, signal, Text, View, windowSize } from "nsh";
 import { Input } from "nsh/base";
 import type { PlayMedia } from "tv-player";
 import type { LiveChannel, LivePlaylist } from "tv-native";
@@ -14,6 +14,7 @@ import {
   Empty,
   formFactor,
   GAP,
+  gutter,
   gutterX,
   IconButton,
   Page,
@@ -101,19 +102,28 @@ function GroupChip(props: { label: string; active: boolean; onPress: () => void 
   );
 }
 
+/** Drops the built-in "直播源（…）" wrapper so source switchers show only the meaningful name. */
+function liveSourceLabel(name: string): string {
+  const trimmed = name.trim();
+  const wrapped = /^(?:直播源|Live source)\s*[（(]\s*(.*?)\s*[）)]$/i.exec(trimmed);
+  return wrapped ? wrapped[1] : trimmed;
+}
+
 /** A compact source switcher shown above the player. */
-function SourceChip(props: { source: LiveSourceRecord; active: boolean; onPress: () => void }) {
-  return (
+function SourceChip(props: { source: LiveSourceRecord; active: boolean; width?: number; onPress: () => void }) {
+  const label = () => liveSourceLabel(props.source.name);
+  const chip = (
     <Pressable
       onPress={props.onPress}
-      accessibilityLabel={props.source.name}
+      accessibilityLabel={label()}
       class={`rounded-full px-3 py-1.5 ${props.active ? "bg-primary" : "bg-secondary"}`}
     >
       <Text class={`text-[13px] ${props.active ? "font-bold text-primary-foreground" : "font-medium text-muted-foreground"} line-clamp-1`}>
-        {props.source.name}
+        {label()}
       </Text>
     </Pressable>
   );
+  return props.width !== undefined ? <View class="flex-col" style={{ width: props.width }}>{chip}</View> : chip;
 }
 
 /** Loading skeleton mirroring the player + channel browser layout while the playlist loads. */
@@ -453,6 +463,53 @@ export function LivePage(props: LivePageProps = {}) {
     </List>
   );
 
+  const phoneSourceColumns = () => formFactor() === "phone";
+  const sourceChipWidth = () => Math.max(0, (windowSize().width - gutter() * 2 - 8) / 2);
+  const playerMeta = () =>
+    phone()
+      ? current()?.group ?? ""
+      : [selectedSource() ? liveSourceLabel(selectedSource()!.name) : "", current()?.group ?? ""].filter(Boolean).join(" · ");
+  const playerControls = (
+    <View class="flex-row items-center gap-2">
+      <IconButton
+        icon="refresh"
+        label={t("live.refresh")}
+        size={phone() ? "sm" : undefined}
+        variant="ghost"
+        onPress={reload}
+      />
+      <IconButton
+        icon={paused() ? "play" : "pause"}
+        label={paused() ? t("playback.resume") : t("playback.pause")}
+        size={phone() ? "sm" : undefined}
+        variant="secondary"
+        onPress={() => paused.set(!paused())}
+      />
+      <IconButton
+        icon="minus"
+        label={t("live.prev_channel")}
+        size={phone() ? "sm" : undefined}
+        variant="secondary"
+        onPress={() => stepChannel(-1)}
+      />
+      <IconButton
+        icon="plus"
+        label={t("live.next_channel")}
+        size={phone() ? "sm" : undefined}
+        variant="secondary"
+        onPress={() => stepChannel(1)}
+      />
+      <IconButton
+        icon="fullscreen"
+        label={t("live.fullscreen")}
+        size={phone() ? "sm" : undefined}
+        variant="secondary"
+        disabled={!media()}
+        onPress={() => fullscreen.set(true)}
+      />
+    </View>
+  );
+
   const playerCard = (
     <View class={fullscreen() ? "min-h-0 flex-1 flex-col bg-player" : `flex-col ${GAP.compact}`}>
       <View
@@ -531,40 +588,50 @@ export function LivePage(props: LivePageProps = {}) {
       </View>
 
       <If when={!fullscreen()}>
-        <View class={phone() ? "flex-col gap-2" : "flex-row items-center gap-2"}>
-          <View class="min-w-0 flex-1 flex-col">
-            <Text class="text-[20px] font-bold text-foreground line-clamp-1">{current()?.name ?? t("live.title")}</Text>
+        <If
+          when={phone()}
+          else={
             <View class="flex-row items-center gap-2">
-              <Text class="min-w-0 flex-1 text-[12px] text-muted-foreground line-clamp-1">
-                {[selectedSource()?.name ?? "", current()?.group ?? ""].filter(Boolean).join(" · ")}
-              </Text>
-              <If when={buffering() && media()}>
-                <Text class="shrink-0 text-[12px] text-highlight">{t("live.buffering")}</Text>
-              </If>
-              <If when={playerError()}>
-                {(message) => <Text class="min-w-0 flex-1 text-[12px] text-destructive line-clamp-1">{message()}</Text>}
-              </If>
+              <View class="min-w-0 flex-1 flex-col">
+                <Text testID="live-current-name" class="text-[20px] font-bold text-foreground line-clamp-1">
+                  {current()?.name ?? t("live.title")}
+                </Text>
+                <View class="flex-row items-center gap-2">
+                  <Text testID="live-current-group" class="min-w-0 flex-1 text-[12px] text-muted-foreground line-clamp-1">
+                    {playerMeta()}
+                  </Text>
+                  <If when={buffering() && media()}>
+                    <Text class="shrink-0 text-[12px] text-highlight">{t("live.buffering")}</Text>
+                  </If>
+                  <If when={playerError()}>
+                    {(message) => <Text class="min-w-0 flex-1 text-[12px] text-destructive line-clamp-1">{message()}</Text>}
+                  </If>
+                </View>
+              </View>
+              {playerControls}
+            </View>
+          }
+        >
+          <View class="flex-col gap-1">
+            <Text testID="live-current-name" class="text-[16px] font-semibold text-foreground line-clamp-1">
+              {current()?.name ?? t("live.title")}
+            </Text>
+            <View class="flex-row items-center gap-2">
+              <View class="min-w-0 flex-1 flex-row items-center gap-2">
+                <Text testID="live-current-group" class="min-w-0 flex-1 text-[12px] text-muted-foreground line-clamp-1">
+                  {playerMeta()}
+                </Text>
+                <If when={buffering() && media()}>
+                  <Text class="shrink-0 text-[12px] text-highlight">{t("live.buffering")}</Text>
+                </If>
+                <If when={playerError()}>
+                  {(message) => <Text class="min-w-0 flex-1 text-[12px] text-destructive line-clamp-1">{message()}</Text>}
+                </If>
+              </View>
+              {playerControls}
             </View>
           </View>
-          <View class="flex-row items-center gap-2">
-            <IconButton icon="refresh" label={t("live.refresh")} variant="ghost" onPress={reload} />
-            <IconButton
-              icon={paused() ? "play" : "pause"}
-              label={paused() ? t("playback.resume") : t("playback.pause")}
-              variant="secondary"
-              onPress={() => paused.set(!paused())}
-            />
-            <IconButton icon="minus" label={t("live.prev_channel")} variant="secondary" onPress={() => stepChannel(-1)} />
-            <IconButton icon="plus" label={t("live.next_channel")} variant="secondary" onPress={() => stepChannel(1)} />
-            <IconButton
-              icon="fullscreen"
-              label={t("live.fullscreen")}
-              variant="secondary"
-              disabled={!media()}
-              onPress={() => fullscreen.set(true)}
-            />
-          </View>
-        </View>
+        </If>
 
         <If when={(current()?.streams.length ?? 0) > 1}>
           <View class="flex-row flex-wrap items-center gap-2">
@@ -618,7 +685,7 @@ export function LivePage(props: LivePageProps = {}) {
           <View class="min-w-0 flex-1 flex-row items-baseline gap-2">
             <Text class={`${formFactor() === "phone" ? "text-[17px] font-semibold" : "text-[27px] font-bold"} text-foreground`}>{t("live.title")}</Text>
             <If when={sources().length > 1 || scoped() ? selectedSource()?.name ?? null : null}>
-              {(name) => <Text class="text-[13px] text-muted-foreground line-clamp-1">{name()}</Text>}
+              {(name) => <Text class="text-[13px] text-muted-foreground line-clamp-1">{liveSourceLabel(name())}</Text>}
             </If>
           </View>
           <IconButton icon="refresh" label={t("live.refresh")} variant="ghost" onPress={reload} />
@@ -665,6 +732,7 @@ export function LivePage(props: LivePageProps = {}) {
                   <SourceChip
                     source={source()}
                     active={selectedSource()?.id === source().id}
+                    width={phoneSourceColumns() ? sourceChipWidth() : undefined}
                     onPress={() => chooseSource(source().id)}
                   />
                 )}

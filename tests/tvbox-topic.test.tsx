@@ -135,3 +135,70 @@ test("TVBox topic without lives hides the live channel", async () => {
   expect(app.shows("点播站点")).toBe(true);
   expect(app.shows("直播")).toBe(false);
 });
+
+test("phone live page lays out sources in two columns and puts compact player controls beside the group", async () => {
+  const playlist =
+    '#EXTM3U\n#EXTINF:-1 group-title="周星驰电影",很长的直播频道名称示例\nhttp://stream.example.com/movie.m3u8\n';
+  const sources = [
+    { id: "live-one", pluginId: "live_m3u", name: "直播源（M3U / IPTV）", config: { url: "https://live.example.com/one.m3u" }, addedAt: 1 },
+    { id: "live-two", pluginId: "live_m3u", name: "直播源（央视频道）", config: { url: "https://live.example.com/two.m3u" }, addedAt: 2 },
+    { id: "live-three", pluginId: "live_m3u", name: "直播源（卫视频道）", config: { url: "https://live.example.com/three.m3u" }, addedAt: 3 },
+  ];
+  const network = Object.fromEntries(
+    sources.map((source) => [
+      `GET ${source.config.url}`,
+      { headers: { "content-type": "text/plain; charset=utf-8" }, body: playlist },
+    ]),
+  );
+  const app = await open("../App.tsx", {
+    locale: "zh-CN",
+    network,
+    width: 360,
+    height: 800,
+    storage: { "letv.live-sources.v1": JSON.stringify(sources) },
+  });
+  await app.waitFor("首页");
+  await app.press("role:tab[直播]");
+  await app.waitFor("很长的直播频道名称示例");
+
+  const first = app.layout("role:button[M3U / IPTV]");
+  const second = app.layout("role:button[央视频道]");
+  const third = app.layout("role:button[卫视频道]");
+  expect(first).not.toBeNull();
+  expect(second).not.toBeNull();
+  expect(third).not.toBeNull();
+  if (first && second && third) {
+    expect(second.y).toBe(first.y);
+    expect(third.y).toBeGreaterThan(first.y);
+    expect(third.x).toBe(first.x);
+    expect(first.width).toBeGreaterThan(140);
+    expect(first.width).toBeLessThanOrEqual(170);
+    expect(second.width).toBe(first.width);
+    expect(second.x + second.width).toBeLessThanOrEqual(360 - 16 + 1);
+  }
+  expect(app.shows("直播源（M3U / IPTV）")).toBe(false);
+
+  const name = app.layout("id:live-current-name");
+  const group = app.layout("id:live-current-group");
+  const pause = app.layout("role:button[暂停]");
+  const prev = app.layout("role:button[上一个频道]");
+  const next = app.layout("role:button[下一个频道]");
+  const fullscreen = app.layout("role:button[全屏]");
+  expect(name).not.toBeNull();
+  expect(group).not.toBeNull();
+  expect(pause).not.toBeNull();
+  expect(prev).not.toBeNull();
+  expect(next).not.toBeNull();
+  expect(fullscreen).not.toBeNull();
+  if (name && group && pause && prev && next && fullscreen) {
+    expect(name.height).toBeLessThanOrEqual(26);
+    expect(group.height).toBeLessThanOrEqual(22);
+    expect(group.y).toBeGreaterThan(name.y + name.height - 1);
+    expect(pause.y).toBe(prev.y);
+    expect(next.y).toBe(prev.y);
+    expect(fullscreen.y).toBe(prev.y);
+    expect(group.x + group.width).toBeLessThanOrEqual(pause.x + 1);
+    expect(fullscreen.y).toBeLessThan(group.y + group.height + 20);
+    expect(fullscreen.y + fullscreen.height).toBeGreaterThan(group.y);
+  }
+});
