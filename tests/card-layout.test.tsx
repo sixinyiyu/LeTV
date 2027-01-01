@@ -75,6 +75,9 @@ test("poster and song cards reserve fixed label rows even with long titles or mi
   });
   await app.waitFor("影视专题");
   await app.waitFor("音乐专题");
+  expect(app.shows("8.1")).toBe(false);
+  expect(app.shows("专辑")).toBe(false);
+  expect(app.shows("歌手")).toBe(true);
 
   const movieShort = app.layout("role:button[短名]");
   const movieLong = app.layout("role:button[这是一个非常非常长的电影名称需要换行显示]");

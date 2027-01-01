@@ -32,7 +32,6 @@ export function MusicMiniPlayer() {
     routeName() !== "tvbox-live";
   const title = () => item()?.item.title ?? current()?.title ?? "";
   const artist = () => item()?.item.artist ?? "";
-  const album = () => item()?.item.album ?? "";
   const artwork = () => item()?.item.artwork ?? null;
   const bottom = () => (formFactor() === "phone" ? 84 : 12);
 
@@ -61,10 +60,9 @@ export function MusicMiniPlayer() {
             </View>
             <View class="min-w-0 flex-1 flex-col">
               <Text class="text-[14px] font-semibold text-foreground line-clamp-1">{title()}</Text>
-              <Text class="text-[12px] text-muted-foreground line-clamp-1">
-                {artist()}
-                {album() ? ` · ${album()}` : ""}
-              </Text>
+              <If when={artist()}>
+                {(name) => <Text class="text-[12px] text-muted-foreground line-clamp-1">{name()}</Text>}
+              </If>
             </View>
           </Pressable>
           <IconButton

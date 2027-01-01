@@ -31,9 +31,8 @@ export function cardLineHeight(fontSize: number): number {
   return Math.ceil(fontSize * 1.5 * Math.max(1, fontScale()));
 }
 
-/** The one-line metadata under a title: the rating, else the subtitle. Dates stay out of card captions. */
+/** The one-line metadata under a title: the subtitle only. Dates and ratings stay out of card captions. */
 export function mediaMeta(media: Media): string {
-  if (typeof media.rating === "number" && Number.isFinite(media.rating)) return media.rating.toFixed(1);
   return media.subtitle ?? "";
 }
 

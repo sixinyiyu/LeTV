@@ -133,7 +133,7 @@ test("a visited collection page stays usable from cache when the catalog refresh
   await offline.press("大决战系列");
   await offline.waitFor("影片列表");
   expect(offline.shows("大决战之辽沈战役")).toBe(true);
-  expect(offline.shows("9.3")).toBe(true);
+  expect(offline.shows("9.3")).toBe(false);
   expect(offline.shows("加载失败")).toBe(false);
 });
 

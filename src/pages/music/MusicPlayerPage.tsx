@@ -121,7 +121,7 @@ function Artwork(props: { src: string | null; large?: boolean }) {
   );
 }
 
-function TrackMeta(props: { title: string; artist: string; album: string; large?: boolean }) {
+function TrackMeta(props: { title: string; artist: string; large?: boolean }) {
   return (
     <View class="w-full flex-col items-center gap-1 px-2">
       <Text
@@ -135,13 +135,6 @@ function TrackMeta(props: { title: string; artist: string; album: string; large?
             class={`${props.large ? "text-[16px]" : "text-[14px]"} text-scrim-foreground/65 text-center line-clamp-1`}
           >
             {artist()}
-          </Text>
-        )}
-      </If>
-      <If when={props.album}>
-        {(album) => (
-          <Text class="text-[12px] text-scrim-foreground/40 text-center line-clamp-1">
-            {album()}
           </Text>
         )}
       </If>
@@ -477,7 +470,6 @@ export function MusicPlayerPage() {
 
   const title = () => item()?.item.title ?? session()?.title ?? "";
   const artist = () => item()?.item.artist ?? "";
-  const album = () => item()?.item.album ?? "";
   const artwork = () => item()?.item.artwork ?? null;
 
   return (
@@ -662,7 +654,7 @@ export function MusicPlayerPage() {
                   <If when={wide()}>
                     <View class="w-[38%] max-w-[440px] min-w-[320px] flex-col items-center justify-center gap-5">
                       <Artwork src={artwork()} large />
-                      <TrackMeta title={title()} artist={artist()} album={album()} large />
+                      <TrackMeta title={title()} artist={artist()} large />
                     </View>
                     <View class="min-h-0 flex-1 flex-col py-1">
                       <MusicLyricsPanel
@@ -677,7 +669,7 @@ export function MusicPlayerPage() {
                   <If when={!wide()}>
                     <View class="w-full flex-col items-center gap-2 pt-1">
                       <Artwork src={artwork()} />
-                      <TrackMeta title={title()} artist={artist()} album={album()} />
+                      <TrackMeta title={title()} artist={artist()} />
                     </View>
                     <View class="min-h-0 w-full flex-1">
                       <MusicLyricsPanel
@@ -756,7 +748,7 @@ export function MusicPlayerPage() {
                     <View class="flex-1 items-center justify-center px-8">
                       <View class="flex-col items-center gap-5">
                         <Artwork src={artwork()} large />
-                        <TrackMeta title={title()} artist={artist()} album={album()} large />
+                        <TrackMeta title={title()} artist={artist()} large />
                       </View>
                     </View>
                   </If>
@@ -888,7 +880,6 @@ export function MusicPlayerPage() {
                             </Text>
                             <Text class="text-[12px] text-muted-foreground line-clamp-1">
                               {entry().item.artist ?? t("music.unknown_artist")}
-                              {entry().item.album ? ` · ${entry().item.album}` : ""}
                             </Text>
                           </View>
                           <If when={index() === s().index}>

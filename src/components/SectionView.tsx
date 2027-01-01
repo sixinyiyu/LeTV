@@ -42,10 +42,7 @@ const iconName = (name?: string | null): IconName | null =>
   name && (ICON_NAMES as string[]).includes(name) ? (name as IconName) : null;
 
 function heroMeta(media: Media): string {
-  const parts: string[] = [];
-  if (typeof media.rating === "number" && Number.isFinite(media.rating)) parts.push(media.rating.toFixed(1));
-  if (media.subtitle) parts.push(media.subtitle);
-  return parts.join(" · ");
+  return media.subtitle ?? "";
 }
 
 function rowTitleSize(): number {
@@ -441,13 +438,11 @@ function mediaListPosterWidth(): number {
   }
 }
 
-/** Rich vertical list for the `list` layout: poster, title, rating, meta, overview and a play cue. */
+/** Rich vertical list for the `list` layout: poster, title, meta, overview and a play cue. */
 function MediaList(props: { media: Media[]; onPress?: (media: Media) => void }) {
   const posterWidth = () => mediaListPosterWidth();
   const posterHeight = () => Math.round(posterWidth() * 1.5);
   const metaOf = (media: Media) => media.subtitle?.trim() ?? "";
-  const ratingOf = (media: Media) =>
-    typeof media.rating === "number" && Number.isFinite(media.rating) ? media.rating.toFixed(1) : "";
   return (
     <View class="flex-col gap-2">
       <Each of={props.media} key={(item) => item.id}>
@@ -473,12 +468,7 @@ function MediaList(props: { media: Media[]; onPress?: (media: Media) => void }) 
                 </If>
               </View>
               <View class="min-w-0 flex-1 flex-col gap-1">
-                <View class="flex-row items-center gap-2">
-                  <Text class="min-w-0 flex-1 text-[16px] font-bold text-foreground line-clamp-1">{item().title}</Text>
-                  <If when={ratingOf(item())}>
-                    {(rating) => <Text class="shrink-0 text-[13px] font-bold text-primary">{rating()}</Text>}
-                  </If>
-                </View>
+                <Text class="min-w-0 text-[16px] font-bold text-foreground line-clamp-1">{item().title}</Text>
                 <If when={metaOf(item())}>
                   {(meta) => <Text class="text-[12px] text-muted-foreground line-clamp-1">{meta()}</Text>}
                 </If>
@@ -511,7 +501,7 @@ function formatMusicDuration(seconds: number): string {
 }
 
 function musicMeta(item: MusicItem): string {
-  return [item.artist, item.album].map((value) => value?.trim()).filter(Boolean).join(" · ");
+  return item.artist?.trim() ?? "";
 }
 
 function MusicCard(props: { item: MusicItem; width?: number; onPress?: () => void }) {

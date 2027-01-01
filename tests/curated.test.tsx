@@ -126,7 +126,7 @@ test("Le优选 renders a music subject and plays a track through the audio playe
   expect(app.shows("正在播放")).toBe(false);
   expect(app.shows("Dancing Queen")).toBe(true);
   expect(app.shows("ABBA")).toBe(true);
-  expect(app.shows("Arrival")).toBe(true);
+  expect(app.shows("Arrival")).toBe(false);
 });
 
 test("Le优选 video widget mixes movie and TV items in one section", async () => {
@@ -770,7 +770,7 @@ test("Le优选 renders movie and music collection cards and opens their collecti
   await app.press("大决战系列");
   await app.waitFor("影片列表");
   expect(app.shows("大决战之辽沈战役")).toBe(true);
-  expect(app.shows("9.3")).toBe(true);
+  expect(app.shows("9.3")).toBe(false);
   expect(app.shows("222分钟 · 历史 / 战争")).toBe(true);
   expect(app.shows("1991 · 222分钟 · 历史 / 战争")).toBe(false);
   expect(app.shows("辽沈战役简介")).toBe(true);
@@ -781,6 +781,7 @@ test("Le优选 renders movie and music collection cards and opens their collecti
   await app.waitFor("歌曲列表");
   expect(app.shows("我们的爱")).toBe(true);
   expect(app.shows("Lydia")).toBe(true);
+  expect(app.shows("F.I.R. · 飞儿乐团")).toBe(false);
   expect(app.shows("播放全部")).toBe(true);
 
   await app.press("role:button[播放全部]");

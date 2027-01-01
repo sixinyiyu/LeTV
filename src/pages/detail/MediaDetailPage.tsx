@@ -377,13 +377,6 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
                               {media().title}
                             </Text>
                             <View class="flex-row flex-wrap items-center gap-1.5">
-                              <If when={media().rating ?? null}>
-                                {(rating) => (
-                                  <View class="rounded-lg bg-warning/20 px-2 py-0.5">
-                                    <Text class={`${phone() ? "text-[12px]" : "text-[13px]"} font-bold text-warning`}>{rating().toFixed(1)}</Text>
-                                  </View>
-                                )}
-                              </If>
                               <If when={d().runtime ?? null}>
                                 {(runtime) => <Text class={`${phone() ? "text-[12px]" : "text-[13px]"} text-muted-foreground`}>{runtime()}</Text>}
                               </If>

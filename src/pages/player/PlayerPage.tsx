@@ -144,12 +144,7 @@ export function PlayerPage() {
     if (episodePosition()) return [series, episode && episode !== series ? episode : ""].filter(Boolean).join(" · ");
     return episode && episode !== series ? episode : "";
   };
-  const meta = () => {
-    const media = session()?.media;
-    if (!media) return "";
-    const rating = typeof media.rating === "number" ? media.rating.toFixed(1) : null;
-    return rating ?? "";
-  };
+  const meta = () => session()?.media?.subtitle ?? "";
   const paused = signal(false);
   const showPlaylist = signal(false);
   const showSettings = signal(false);

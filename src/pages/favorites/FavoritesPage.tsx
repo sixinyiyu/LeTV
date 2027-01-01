@@ -23,9 +23,7 @@ import { nav } from "../../router";
 const LIST_GAP = 12;
 
 function favoriteMeta(record: FavoriteRecord): string {
-  const media = record.media;
-  const rating = typeof media.rating === "number" && Number.isFinite(media.rating) ? media.rating.toFixed(1) : null;
-  return rating ?? "";
+  return record.media.subtitle?.trim() ?? "";
 }
 
 export function FavoritesPage() {

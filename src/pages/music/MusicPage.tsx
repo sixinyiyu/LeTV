@@ -286,7 +286,6 @@ function TrackRow(props: {
             <Text class={`${phone() ? "text-[15px]" : "text-[16px]"} font-semibold text-foreground line-clamp-1`}>{item().title}</Text>
             <Text class="text-[13px] text-muted-foreground line-clamp-1">
               {item().artist ?? t("music.unknown_artist")}
-              {item().album ? ` · ${item().album}` : ""}
             </Text>
             <Text class="text-[12px] text-muted-foreground line-clamp-1">
               {props.track.sourceName}
@@ -1071,7 +1070,6 @@ export function MusicPage() {
                               </Text>
                               <Text class="text-[13px] text-muted-foreground line-clamp-1">
                                 {entry().item.artist ?? t("music.unknown_artist")}
-                                {entry().item.album ? ` · ${entry().item.album}` : ""}
                               </Text>
                               <Text class="text-[12px] text-muted-foreground line-clamp-1">
                                 {entry().sourceName}
