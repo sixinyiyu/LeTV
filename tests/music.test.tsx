@@ -102,6 +102,15 @@ test("a music plugin can be installed, added as a source and played with lyrics"
   await app.wait(600);
   expect(app.layout("text:故事的小黄花")?.clipped).toBe(false);
   expect(app.shows("标准")).toBe(false);
+  const seeks = () =>
+    (app.nativeCommands("id:music-player-native") ?? []).filter((command) => command.name === "seek").length;
+  const seeksBeforeLyricTap = seeks();
+  await app.press("text:故事的小黄花");
+  await app.wait(50);
+  expect(seeks()).toBe(seeksBeforeLyricTap);
+  // Tapping lyrics only toggles the controls; it never seeks back to the tapped line.
+  await app.press("role:button[显示或隐藏播放控制]");
+  await app.waitFor("正在播放");
   expect(app.shows("顺序播放")).toBe(false);
   expect(app.shows("演示音乐")).toBe(false);
   await app.waitUntil(() => {

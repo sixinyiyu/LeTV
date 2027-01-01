@@ -43,7 +43,6 @@ const iconName = (name?: string | null): IconName | null =>
 
 function heroMeta(media: Media): string {
   const parts: string[] = [];
-  if (media.year) parts.push(media.year);
   if (typeof media.rating === "number" && Number.isFinite(media.rating)) parts.push(media.rating.toFixed(1));
   if (media.subtitle) parts.push(media.subtitle);
   return parts.join(" · ");
@@ -446,8 +445,7 @@ function mediaListPosterWidth(): number {
 function MediaList(props: { media: Media[]; onPress?: (media: Media) => void }) {
   const posterWidth = () => mediaListPosterWidth();
   const posterHeight = () => Math.round(posterWidth() * 1.5);
-  const metaOf = (media: Media) =>
-    [media.year, media.subtitle].map((value) => value?.trim()).filter(Boolean).join(" · ");
+  const metaOf = (media: Media) => media.subtitle?.trim() ?? "";
   const ratingOf = (media: Media) =>
     typeof media.rating === "number" && Number.isFinite(media.rating) ? media.rating.toFixed(1) : "";
   return (

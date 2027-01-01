@@ -35,6 +35,7 @@ import {
   type TvBoxTopicRecord,
 } from "../../core/sources";
 import { nav } from "../../router";
+import { initialScrollOffset, rememberScrollOffset } from "../settings/scroll-memory";
 
 function FieldEditor(props: { pluginId: string; field: ConfigField; value: string; onChange: (next: string) => void }) {
   return (
@@ -111,6 +112,7 @@ export function SourcesPage(props: { onBack?: () => void }) {
   const tvboxError = signal<string | null>(null);
   const tvboxResult = signal<TvBoxSourceImportResult | null>(null);
   const wide = () => formFactor() !== "phone";
+  const offset = initialScrollOffset("settings.sources");
 
   const choose = (plugin: PluginInfo) => {
     chosenId.set(plugin.id);
@@ -196,7 +198,15 @@ export function SourcesPage(props: { onBack?: () => void }) {
   }
 
   return (
-    <Scroll class="flex-1" style={formKeyboardInset() > 0 ? { marginBottom: formKeyboardInset() } : undefined} keyboardShouldPersistTaps={TAP_THROUGH} keyboardDismissMode="on-drag">
+    <Scroll
+      class="flex-1"
+      contentOffset={offset > 0 ? { y: offset } : undefined}
+      onScroll={(event) => rememberScrollOffset("settings.sources", event.offset.y)}
+      scrollEventThrottle={100}
+      style={formKeyboardInset() > 0 ? { marginBottom: formKeyboardInset() } : undefined}
+      keyboardShouldPersistTaps={TAP_THROUGH}
+      keyboardDismissMode="on-drag"
+    >
       <View class={`flex-col ${GAP.section} py-4`}>
         <View class={`flex-row items-center gap-2 ${gutterX()}`}>
           <If when={props.onBack}>
@@ -217,7 +227,7 @@ export function SourcesPage(props: { onBack?: () => void }) {
                 <Each of={tvboxTopics()} key={(topic) => topic.id}>
                   {(topic) => (
                     <Card padded>
-                      <View class="flex-row items-center gap-3">
+                      <View class={wide() ? "flex-row items-center gap-3" : "flex-col gap-2"}>
                         <View class="min-w-0 flex-1 flex-col gap-0.5">
                           <Text class="text-[15px] font-semibold text-foreground line-clamp-1">{topic().name}</Text>
                           <Text class="text-[12px] text-muted-foreground line-clamp-1">
@@ -226,19 +236,23 @@ export function SourcesPage(props: { onBack?: () => void }) {
                               : t("sources.tvbox_topic_no_live")}
                           </Text>
                         </View>
-                        <Button
-                          label={t("sources.tvbox_topic_open")}
-                          size="sm"
-                          variant="secondary"
-                          onPress={() => nav.openTvBoxTopic(topic().id)}
-                        />
-                        <Button
-                          label={t("sources.delete")}
-                          icon="trash"
-                          size="sm"
-                          variant="danger"
-                          onPress={() => void removeTopic(topic())}
-                        />
+                        <View class={`flex-row items-center gap-2 ${wide() ? "shrink-0" : ""}`}>
+                          <Button
+                            label={t("sources.tvbox_topic_open")}
+                            size="sm"
+                            variant="secondary"
+                            fill={!wide()}
+                            onPress={() => nav.openTvBoxTopic(topic().id)}
+                          />
+                          <Button
+                            label={t("sources.delete")}
+                            icon="trash"
+                            size="sm"
+                            variant="danger"
+                            fill={!wide()}
+                            onPress={() => void removeTopic(topic())}
+                          />
+                        </View>
                       </View>
                     </Card>
                   )}

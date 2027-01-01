@@ -2,7 +2,7 @@
 // {
 //   "id": "webdav",
 //   "name": "WebDAV",
-//   "version": 3,
+//   "version": 1,
 //   "api": 2,
 //   "provides": ["source"],
 //   "description": "通过 WebDAV 将 NAS、AList / OpenList 等存储挂载为影视资源目录",

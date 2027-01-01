@@ -34,7 +34,7 @@ function bannerHeight(): number {
     case "tablet":
       return 300;
     default:
-      return 220;
+      return 240;
   }
 }
 
@@ -60,7 +60,7 @@ function titleSize(): number {
     case "tablet":
       return 32;
     default:
-      return 24;
+      return 22;
   }
 }
 
@@ -135,7 +135,7 @@ function DetailSkeleton() {
         <View class={gutterX()}>
           <Skeleton class="h-6 w-24" round />
         </View>
-        <DetailRowSkeleton count={6} width={formFactor() === "phone" ? 78 : 96} height={formFactor() === "phone" ? 56 : 72} round />
+        <DetailRowSkeleton count={6} width={formFactor() === "phone" ? 68 : 96} height={formFactor() === "phone" ? 48 : 72} round />
       </View>
       <View class={`flex-col ${GAP.compact}`}>
         <View class={gutterX()}>
@@ -172,10 +172,11 @@ function StillCard(props: { src: string; width?: number; testID?: string }) {
 }
 
 function CastCard(props: { person: Person }) {
-  const size = () => (formFactor() === "phone" ? 56 : 72);
+  const phone = () => formFactor() === "phone";
+  const size = () => (phone() ? 48 : 72);
   const initials = () => Array.from(props.person.name.trim()).slice(0, 2).join("") || "?";
   return (
-    <View class="items-center gap-1" style={{ width: formFactor() === "phone" ? 78 : 96 }}>
+    <View class="items-center gap-1" style={{ width: phone() ? 68 : 96 }}>
       <View
         class="overflow-hidden items-center justify-center rounded-full bg-primary/15"
         style={{ width: size(), height: size() }}
@@ -184,7 +185,7 @@ function CastCard(props: { person: Person }) {
           when={props.person.avatar ?? null}
           else={
             <Text
-              class={`${formFactor() === "phone" ? "text-[18px]" : "text-[22px]"} font-bold text-primary`}
+              class={`${phone() ? "text-[16px]" : "text-[22px]"} font-bold text-primary`}
               accessibilityLabel={props.person.name}
             >
               {initials()}
@@ -201,15 +202,16 @@ function CastCard(props: { person: Person }) {
           )}
         </If>
       </View>
-      <Text class="text-[13px] font-medium text-foreground text-center line-clamp-2">{props.person.name}</Text>
+      <Text class={`${phone() ? "text-[12px]" : "text-[13px]"} font-medium text-foreground text-center line-clamp-2`}>{props.person.name}</Text>
       <If when={props.person.role ?? null}>
-        {(role) => <Text class="text-[12px] text-muted-foreground text-center line-clamp-1">{role()}</Text>}
+        {(role) => <Text class={`${phone() ? "text-[11px]" : "text-[12px]"} text-muted-foreground text-center line-clamp-1`}>{role()}</Text>}
       </If>
     </View>
   );
 }
 
 export function MediaDetailPage(props: { route: DetailRoute }) {
+  const phone = () => formFactor() === "phone";
   const scrollY = signal(0);
   const viewportH = signal(0);
   const stillsWidth = signal(0);
@@ -328,7 +330,7 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
                 const media = () => d().media;
                 return (
                   <>
-                    <View class={gutterX()}>
+                    <View class={`${gutterX()} flex-col gap-3`}>
                       <View class="relative w-full overflow-hidden rounded-(--radius) bg-secondary" style={{ height: bannerHeight() }}>
                         <If
                           when={media().backdrop ?? media().poster ?? null}
@@ -374,44 +376,57 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
                             <Text class="font-bold text-foreground line-clamp-2" style={{ fontSize: titleSize() }}>
                               {media().title}
                             </Text>
-                            <View class="flex-row flex-wrap items-center gap-2">
+                            <View class="flex-row flex-wrap items-center gap-1.5">
                               <If when={media().rating ?? null}>
                                 {(rating) => (
-                                  <View class="rounded-lg bg-warning/20 px-2 py-1">
-                                    <Text class="text-[13px] font-bold text-warning">{rating().toFixed(1)}</Text>
+                                  <View class="rounded-lg bg-warning/20 px-2 py-0.5">
+                                    <Text class={`${phone() ? "text-[12px]" : "text-[13px]"} font-bold text-warning`}>{rating().toFixed(1)}</Text>
                                   </View>
                                 )}
                               </If>
-                              <If when={media().year ?? null}>
-                                {(year) => <Text class="text-[13px] text-muted-foreground">{year()}</Text>}
-                              </If>
                               <If when={d().runtime ?? null}>
-                                {(runtime) => <Text class="text-[13px] text-muted-foreground">{runtime()}</Text>}
+                                {(runtime) => <Text class={`${phone() ? "text-[12px]" : "text-[13px]"} text-muted-foreground`}>{runtime()}</Text>}
                               </If>
                               <If when={d().episodeCount ?? null}>
-                                {(count) => <Text class="text-[13px] text-muted-foreground">{t("media.episodes.other", { count: count() })}</Text>}
+                                {(count) => <Text class={`${phone() ? "text-[12px]" : "text-[13px]"} text-muted-foreground`}>{t("media.episodes.other", { count: count() })}</Text>}
                               </If>
                               <If when={d().genres.length > 0}>
-                                <Text class="text-[13px] text-muted-foreground">{d().genres.join(" · ")}</Text>
+                                <Text class={`${phone() ? "text-[12px]" : "text-[13px]"} text-muted-foreground`}>{d().genres.join(" · ")}</Text>
                               </If>
                             </View>
                             <If when={media().overview ?? null}>
-                              {(overview) => <Text class="text-[14px] text-muted-foreground line-clamp-2">{overview()}</Text>}
+                              {(overview) => <Text class={`${phone() ? "text-[13px]" : "text-[14px]"} text-muted-foreground line-clamp-2`}>{overview()}</Text>}
                             </If>
-                            <View class="flex-row flex-wrap items-center gap-2 pt-1">
-                              <Button label={t("detail.play")} icon="play" variant="primary" onPress={openPlay} />
-                              <Button
-                                label={favorite() ? t("media.unfavorite") : t("media.favorite")}
-                                icon="heart"
-                                iconTone={favorite() ? "highlight" : undefined}
-                                variant="secondary"
-                                onPress={toggleFav}
-                              />
-                              <Button label={t("detail.episodes")} icon="list" variant="secondary" onPress={openEpisodes} />
-                            </View>
+                            <If when={!phone()}>
+                              <View class="flex-row flex-wrap items-center gap-2 pt-1">
+                                <Button label={t("detail.play")} icon="play" variant="primary" onPress={openPlay} />
+                                <Button
+                                  label={favorite() ? t("media.unfavorite") : t("media.favorite")}
+                                  icon="heart"
+                                  iconTone={favorite() ? "highlight" : undefined}
+                                  variant="secondary"
+                                  onPress={toggleFav}
+                                />
+                                <Button label={t("detail.episodes")} icon="list" variant="secondary" onPress={openEpisodes} />
+                              </View>
+                            </If>
                           </View>
                         </View>
                       </View>
+                      <If when={phone()}>
+                        <View class="flex-row items-center gap-2">
+                          <Button label={t("detail.play")} icon="play" variant="primary" fill onPress={openPlay} />
+                          <Button
+                            label={favorite() ? t("media.unfavorite") : t("media.favorite")}
+                            icon="heart"
+                            iconTone={favorite() ? "highlight" : undefined}
+                            variant="secondary"
+                            fill
+                            onPress={toggleFav}
+                          />
+                          <Button label={t("detail.episodes")} icon="list" variant="secondary" fill onPress={openEpisodes} />
+                        </View>
+                      </If>
                     </View>
 
                     {/* Facts */}
@@ -443,14 +458,14 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
                     {/* Cast */}
                     <If when={d().cast.length > 0 || d().directors.length > 0}>
                       <View class={`flex-col ${GAP.compact}`} onLayout={({ bounds }) => castTop.set(bounds.origin.y)}>
-                        <Text class={`text-[21px] font-bold text-foreground ${gutterX()}`}>{t("detail.cast")}</Text>
+                        <Text class={`${phone() ? "text-[17px]" : "text-[21px]"} font-bold text-foreground ${gutterX()}`}>{t("detail.cast")}</Text>
                         <If
                           when={near(castTop)}
                           else={
                             <DetailRowSkeleton
                               count={6}
-                              width={formFactor() === "phone" ? 78 : 96}
-                              height={formFactor() === "phone" ? 56 : 72}
+                              width={formFactor() === "phone" ? 68 : 96}
+                              height={formFactor() === "phone" ? 48 : 72}
                               round
                             />
                           }
@@ -483,7 +498,7 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
                     <If when={d().backdrops.length > 0}>
                       <View class={`flex-col ${GAP.compact}`} onLayout={({ bounds }) => stillsTop.set(bounds.origin.y)}>
                         <View class={`flex-row items-center justify-between ${gutterX()}`}>
-                          <Text class="text-[21px] font-bold text-foreground">{t("detail.stills")}</Text>
+                          <Text class={`${phone() ? "text-[17px]" : "text-[21px]"} font-bold text-foreground`}>{t("detail.stills")}</Text>
                         </View>
                         <If
                           when={near(stillsTop)}
@@ -548,7 +563,7 @@ export function MediaDetailPage(props: { route: DetailRoute }) {
                     {/* Related */}
                     <If when={relatedItems().length > 0}>
                       <View class={`flex-col ${GAP.compact}`} onLayout={({ bounds }) => relatedTop.set(bounds.origin.y)}>
-                        <Text class={`text-[21px] font-bold text-foreground ${gutterX()}`}>{t("detail.related")}</Text>
+                        <Text class={`${phone() ? "text-[17px]" : "text-[21px]"} font-bold text-foreground ${gutterX()}`}>{t("detail.related")}</Text>
                         <If
                           when={near(relatedTop)}
                           else={<DetailRowSkeleton count={6} width={posterSize().w} height={posterSize().h} />}

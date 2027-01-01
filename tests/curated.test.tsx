@@ -771,7 +771,8 @@ test("Le优选 renders movie and music collection cards and opens their collecti
   await app.waitFor("影片列表");
   expect(app.shows("大决战之辽沈战役")).toBe(true);
   expect(app.shows("9.3")).toBe(true);
-  expect(app.shows("1991 · 222分钟 · 历史 / 战争")).toBe(true);
+  expect(app.shows("222分钟 · 历史 / 战争")).toBe(true);
+  expect(app.shows("1991 · 222分钟 · 历史 / 战争")).toBe(false);
   expect(app.shows("辽沈战役简介")).toBe(true);
 
   await app.press("role:button[返回]");
@@ -921,5 +922,78 @@ test("Le优选 live collection fits long channel summaries and compacts rows on 
   expect(firstRow).not.toBeNull();
   if (firstRow) {
     expect(firstRow.height).toBeLessThanOrEqual(72);
+  }
+});
+
+test("phone music player queue drawer shows the queued songs", async () => {
+  const songs = Array.from({ length: 7 }, (_, index) => ({
+    id: `queue-music-${index + 1}`,
+    kind: "music",
+    title: `队列歌曲 ${index + 1}`,
+    artist: "测试歌手",
+    album: "测试专辑",
+    duration: "03:30",
+    artwork: "https://img.example.com/queue.jpg",
+    url: `https://music.example.com/queue-${index + 1}.mp3`,
+  }));
+  const document = {
+    schema: "letv.curated/v1",
+    name: "Le优选演示",
+    channels: [
+      {
+        id: "home",
+        title: "首页",
+        subjects: [
+          {
+            id: "queue-collections",
+            title: "排队-合集",
+            type: "collections",
+            widgets: [
+              {
+                id: "queue-widget",
+                widgetType: "collections",
+                collections: [
+                  {
+                    id: "queue-playlist",
+                    title: "七首歌单",
+                    kind: "music",
+                    itemIds: songs.map((song) => song.id),
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+    items: songs,
+  };
+  const url = `${CURATED_URL}?phone-queue=1`;
+  const app = await open("../App.tsx", {
+    locale: "zh-CN",
+    storage: {
+      "letv.plugin-home-catalog.v1": '"curated"',
+      "letv.plugin-configs.v1": JSON.stringify({ curated: { url } }),
+    },
+    network: { [`GET ${url}`]: { body: document } },
+    width: 360,
+    height: 800,
+  });
+  await app.waitFor("七首歌单");
+  await app.press("七首歌单");
+  await app.waitFor("歌曲列表");
+  await app.press("role:button[播放全部]");
+  await app.waitFor("1 / 7");
+  await app.press("role:button[播放列表]");
+  await app.waitFor("7 首");
+
+  const first = app.layout("role:button[队列歌曲 1]");
+  const second = app.layout("role:button[队列歌曲 2]");
+  expect(first).not.toBeNull();
+  expect(second).not.toBeNull();
+  if (first && second) {
+    expect(first.y).toBeGreaterThan(0);
+    expect(second.y).toBeGreaterThan(first.y);
+    expect(second.y).toBeLessThan(800);
   }
 });

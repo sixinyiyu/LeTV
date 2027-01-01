@@ -670,7 +670,6 @@ export function MusicPlayerPage() {
                         lyrics={parsedLyrics()}
                         origin={activeLyrics()?.origin ?? null}
                         time={currentTime()}
-                        onSeek={seekTo}
                         warm={ambient()}
                       />
                     </View>
@@ -686,7 +685,6 @@ export function MusicPlayerPage() {
                         lyrics={parsedLyrics()}
                         origin={activeLyrics()?.origin ?? null}
                         time={currentTime()}
-                        onSeek={seekTo}
                         warm={ambient()}
                       />
                     </View>
@@ -847,7 +845,7 @@ export function MusicPlayerPage() {
                   class={`bg-background ${
                     side()
                       ? "h-full w-[420px] border-l border-border"
-                      : "max-h-[72%] w-full rounded-t-2xl border-t border-border"
+                      : "h-[60%] w-full rounded-t-2xl border-t border-border"
                   }`}
                 >
                   <View class="flex-row items-center justify-between border-b border-border px-5 py-4">

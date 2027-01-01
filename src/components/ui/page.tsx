@@ -12,6 +12,7 @@
 import { type Accessor, cleanup, context, type JSX, keyboardFrame, Scroll, Text, untracked, View } from "nsh";
 import { NavPage } from "nsh/base";
 import { t } from "../../core/i18n";
+import { screenOrientations } from "../../core/prefs";
 import { IconButton } from "./button";
 import { TAP_THROUGH } from "./interaction";
 import { activeForm, FORM, type FormFactor, GUTTER_X, gutterX, isTv, PAGE_END, READABLE, readableClass } from "./layout";
@@ -184,6 +185,7 @@ export function Page(props: PageProps) {
 
   /** The back button on phone/tablet, omitted on a tablet Settings column's depth-1 root page. */
   const onBack = () => (paneRoot ? undefined : props.onBack);
+  const orientations = () => screenOrientations();
   return (
     <NavPage
       title={props.title}
@@ -191,6 +193,8 @@ export function Page(props: PageProps) {
       animation={paneRoot ? "none" : undefined}
       popOnBack={props.popOnBack}
       onBackPress={props.onBackPress}
+      android={orientations() ? { supportedOrientations: orientations()! } : undefined}
+      ios={orientations() ? { supportedOrientations: orientations()! } : undefined}
     >
       <View class="flex-1 bg-background">
         <If when={bar() !== "bare"} else={props.children}>

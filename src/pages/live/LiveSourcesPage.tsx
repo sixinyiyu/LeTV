@@ -36,6 +36,7 @@ import {
 } from "../../core/live";
 import type { PluginInfo } from "../../core/plugins";
 import { selectRootTab } from "../../core/prefs";
+import { initialScrollOffset, rememberScrollOffset } from "../settings/scroll-memory";
 
 interface SourceStatus {
   ok: boolean;
@@ -148,6 +149,8 @@ export function LiveSourcesPage(props: { onBack?: () => void }) {
   const statuses = signal<Record<string, SourceStatus>>({});
   const checking = signal<string | null>(null);
   const wide = () => formFactor() !== "phone";
+  const phone = () => formFactor() === "phone";
+  const offset = initialScrollOffset("settings.live");
 
   const choose = (plugin: PluginInfo) => {
     chosenId.set(plugin.id);
@@ -319,7 +322,15 @@ export function LiveSourcesPage(props: { onBack?: () => void }) {
   }
 
   return (
-    <Scroll class="flex-1" style={formKeyboardInset() > 0 ? { marginBottom: formKeyboardInset() } : undefined} keyboardShouldPersistTaps={TAP_THROUGH} keyboardDismissMode="on-drag">
+    <Scroll
+      class="flex-1"
+      contentOffset={offset > 0 ? { y: offset } : undefined}
+      onScroll={(event) => rememberScrollOffset("settings.live", event.offset.y)}
+      scrollEventThrottle={100}
+      style={formKeyboardInset() > 0 ? { marginBottom: formKeyboardInset() } : undefined}
+      keyboardShouldPersistTaps={TAP_THROUGH}
+      keyboardDismissMode="on-drag"
+    >
       <View class={`flex-col ${GAP.section} py-4`}>
         <View class={`flex-row items-center gap-2 ${gutterX()}`}>
           <If when={props.onBack}>
@@ -367,9 +378,9 @@ export function LiveSourcesPage(props: { onBack?: () => void }) {
                               <Text class="text-[16px] font-semibold text-foreground line-clamp-1">
                                 {source().name}
                               </Text>
-                              <Text class="text-[12px] text-muted-foreground line-clamp-1">
-                                {plugin()?.name ?? t("live.plugin_missing")}
-                              </Text>
+                              <If when={!plugin()}>
+                                <Text class="text-[12px] text-destructive line-clamp-1">{t("live.plugin_missing")}</Text>
+                              </If>
                               <If when={configSummary(source(), plugin()).length > 0}>
                                 {(summary) => (
                                   <Text class="text-[12px] text-muted-foreground line-clamp-1">{summary()}</Text>
@@ -389,12 +400,13 @@ export function LiveSourcesPage(props: { onBack?: () => void }) {
                               </Text>
                             )}
                           </If>
-                          <View class="flex-row flex-wrap items-center gap-2">
+                          <View class="flex-row items-center gap-2">
                             <Button
                               label={t("live.open")}
                               icon="play"
                               size="sm"
                               variant="primary"
+                              fill={phone()}
                               onPress={() => openLive(source())}
                             />
                             <Button
@@ -402,6 +414,7 @@ export function LiveSourcesPage(props: { onBack?: () => void }) {
                               icon="refresh"
                               size="sm"
                               variant="secondary"
+                              fill={phone()}
                               busy={checking() === source().id}
                               onPress={() => void checkSource(source())}
                             />
@@ -410,6 +423,7 @@ export function LiveSourcesPage(props: { onBack?: () => void }) {
                               icon="trash"
                               size="sm"
                               variant="danger"
+                              fill={phone()}
                               onPress={() => void remove(source())}
                             />
                           </View>

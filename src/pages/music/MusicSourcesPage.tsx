@@ -36,6 +36,7 @@ import {
 } from "../../core/music";
 import type { PluginInfo } from "../../core/plugins";
 import { selectRootTab } from "../../core/prefs";
+import { initialScrollOffset, rememberScrollOffset } from "../settings/scroll-memory";
 
 interface SourceStatus {
   ok: boolean;
@@ -138,6 +139,7 @@ export function MusicSourcesPage(props: { onBack?: () => void }) {
   const address = signal("");
   const aggregateResult = signal<MusicAggregateImportResult | null>(null);
   const wide = () => formFactor() !== "phone";
+  const offset = initialScrollOffset("settings.music");
 
   const choose = (plugin: PluginInfo) => {
     chosenId.set(plugin.id);
@@ -288,7 +290,15 @@ export function MusicSourcesPage(props: { onBack?: () => void }) {
   }
 
   return (
-    <Scroll class="flex-1" style={formKeyboardInset() > 0 ? { marginBottom: formKeyboardInset() } : undefined} keyboardShouldPersistTaps={TAP_THROUGH} keyboardDismissMode="on-drag">
+    <Scroll
+      class="flex-1"
+      contentOffset={offset > 0 ? { y: offset } : undefined}
+      onScroll={(event) => rememberScrollOffset("settings.music", event.offset.y)}
+      scrollEventThrottle={100}
+      style={formKeyboardInset() > 0 ? { marginBottom: formKeyboardInset() } : undefined}
+      keyboardShouldPersistTaps={TAP_THROUGH}
+      keyboardDismissMode="on-drag"
+    >
       <View class={`flex-col ${GAP.section} py-4`}>
         <View class={`flex-row items-center gap-2 ${gutterX()}`}>
           <If when={props.onBack}>
@@ -354,9 +364,9 @@ export function MusicSourcesPage(props: { onBack?: () => void }) {
                               <Text class="text-[16px] font-semibold text-foreground line-clamp-1">
                                 {source().name}
                               </Text>
-                              <Text class="text-[12px] text-muted-foreground line-clamp-1">
-                                {plugin()?.name ?? t("music.plugin_missing")}
-                              </Text>
+                              <If when={!plugin()}>
+                                <Text class="text-[12px] text-destructive line-clamp-1">{t("music.plugin_missing")}</Text>
+                              </If>
                               <If when={configSummary(source(), plugin()).length > 0}>
                                 {(summary) => (
                                   <Text class="text-[12px] text-muted-foreground line-clamp-1">{summary()}</Text>

@@ -26,18 +26,15 @@ export function posterSize(): PosterSize {
   }
 }
 
-/** The one-line metadata under a title: "2024 · 8.1". */
 /** One line-box of card label text; follows the system text scale so reserved slots stay readable. */
 export function cardLineHeight(fontSize: number): number {
   return Math.ceil(fontSize * 1.5 * Math.max(1, fontScale()));
 }
 
+/** The one-line metadata under a title: the rating, else the subtitle. Dates stay out of card captions. */
 export function mediaMeta(media: Media): string {
-  const parts: string[] = [];
-  if (media.year) parts.push(media.year);
-  if (typeof media.rating === "number" && Number.isFinite(media.rating)) parts.push(media.rating.toFixed(1));
-  if (parts.length === 0 && media.subtitle) return media.subtitle;
-  return parts.join(" · ");
+  if (typeof media.rating === "number" && Number.isFinite(media.rating)) return media.rating.toFixed(1);
+  return media.subtitle ?? "";
 }
 
 export function MediaPoster(props: { media: Media; rank?: number; width?: number }) {

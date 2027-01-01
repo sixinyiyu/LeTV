@@ -256,6 +256,7 @@ function TrackRow(props: {
   onFocus: () => void;
   onBlur: () => void;
 }) {
+  const phone = () => formFactor() === "phone";
   const item = () => props.track.item;
   const duration = () => formatDuration(item().duration);
   return (
@@ -282,7 +283,7 @@ function TrackRow(props: {
             <TrackArtwork track={props.track} class="size-14 shrink-0" />
           </If>
           <View class="min-w-0 flex-1 flex-col gap-0.5">
-            <Text class="text-[16px] font-semibold text-foreground line-clamp-1">{item().title}</Text>
+            <Text class={`${phone() ? "text-[15px]" : "text-[16px]"} font-semibold text-foreground line-clamp-1`}>{item().title}</Text>
             <Text class="text-[13px] text-muted-foreground line-clamp-1">
               {item().artist ?? t("music.unknown_artist")}
               {item().album ? ` · ${item().album}` : ""}
@@ -305,6 +306,7 @@ function TrackRow(props: {
 }
 
 export function MusicPage() {
+  const phone = () => formFactor() === "phone";
   const keyword = signal("");
   const query = signal("");
   const view = signal<MusicView>("home");
@@ -856,7 +858,14 @@ export function MusicPage() {
                 class="w-full rounded-full bg-secondary px-4 py-3 text-[15px] text-foreground"
               />
             </View>
-            <Button label={t("main.search")} icon="search" variant="primary" onPress={() => submit()} />
+            <Button
+              label={t("main.search")}
+              icon={phone() ? undefined : "search"}
+              size={phone() ? "sm" : "md"}
+              variant="primary"
+              class="shrink-0"
+              onPress={() => submit()}
+            />
           </View>
         </If>
 
@@ -882,7 +891,7 @@ export function MusicPage() {
             <If when={recentPreview().length > 0}>
               <View class="flex-col gap-2">
                 <View class={`flex-row items-center gap-2 ${gutterX()}`}>
-                  <Text class="min-w-0 flex-1 text-[20px] font-bold text-foreground">
+                  <Text class={`min-w-0 flex-1 ${phone() ? "text-[17px]" : "text-[20px]"} font-bold text-foreground line-clamp-1`}>
                     {t("music.recent_title")}
                   </Text>
                   <Button
@@ -892,13 +901,15 @@ export function MusicPage() {
                     variant="secondary"
                     onPress={playRecentAll}
                   />
-                  <Button
-                    label={t("music.recent_view_all")}
-                    icon="forward"
-                    size="sm"
-                    variant="ghost"
-                    onPress={openRecentView}
-                  />
+                  <If when={musicRecent().length > MUSIC_RECENT_PREVIEW_LIMIT}>
+                    <Button
+                      label={t("music.recent_view_all")}
+                      icon="forward"
+                      size="sm"
+                      variant="ghost"
+                      onPress={openRecentView}
+                    />
+                  </If>
                 </View>
                 <Scroll horizontal class="w-full" scrollbar={false}>
                   <View class="flex-row gap-3" style={{ paddingHorizontal: gutter(), paddingVertical: 4 }}>
@@ -927,7 +938,7 @@ export function MusicPage() {
 
             <View class="flex-col gap-2">
               <View class={`flex-row items-center gap-2 ${gutterX()}`}>
-                <Text class="min-w-0 flex-1 text-[20px] font-bold text-foreground">
+                <Text class={`min-w-0 flex-1 ${phone() ? "text-[17px]" : "text-[20px]"} font-bold text-foreground line-clamp-1`}>
                   {t("music.playlists_title")}
                 </Text>
                 <Button
@@ -1055,7 +1066,7 @@ export function MusicPage() {
                           <View class="flex-row items-center gap-3">
                             <TrackArtwork track={trackFromResult(entry())} class="size-14 shrink-0" />
                             <View class="min-w-0 flex-1 flex-col gap-0.5">
-                              <Text class="text-[16px] font-semibold text-foreground line-clamp-1">
+                              <Text class={`${phone() ? "text-[15px]" : "text-[16px]"} font-semibold text-foreground line-clamp-1`}>
                                 {entry().item.title}
                               </Text>
                               <Text class="text-[13px] text-muted-foreground line-clamp-1">
@@ -1089,7 +1100,7 @@ export function MusicPage() {
       <If when={sourceCount() > 0 && view() === "recent"}>
         <View class={`flex-col gap-1 ${gutterX()} pb-2`}>
           <View class="flex-row items-center gap-2">
-            <Text class="min-w-0 flex-1 text-[22px] font-semibold text-foreground">{t("music.recent_title")}</Text>
+            <Text class={`min-w-0 flex-1 ${phone() ? "text-[18px]" : "text-[22px]"} font-semibold text-foreground line-clamp-1`}>{t("music.recent_title")}</Text>
             <If when={musicRecent().length > 0}>
               <Button
                 label={t("music.recent_play_all")}
@@ -1168,7 +1179,7 @@ export function MusicPage() {
                 <View class="flex-row items-start gap-4">
                   <PlaylistArtwork playlist={playlist()} class="h-[132px] w-[132px] shrink-0" />
                   <View class="min-w-0 flex-1 flex-col gap-1.5">
-                    <Text class="text-[24px] font-bold text-foreground line-clamp-1">{playlist().title}</Text>
+                    <Text class={`${phone() ? "text-[19px]" : "text-[24px]"} font-bold text-foreground line-clamp-1`}>{playlist().title}</Text>
                     <Text class="text-[13px] text-muted-foreground">
                       {t("music.playlist_count", { count: playlist().tracks.length })}
                     </Text>
@@ -1256,7 +1267,7 @@ export function MusicPage() {
       <If when={sourceCount() > 0 && view() === "add-to-playlist"}>
         <Scroll class="flex-1">
           <View class={`flex-col ${GAP.compact} ${gutterX()} py-3`}>
-            <Text class="text-[22px] font-semibold text-foreground">{t("music.playlist_pick_title")}</Text>
+            <Text class={`${phone() ? "text-[18px]" : "text-[22px]"} font-semibold text-foreground`}>{t("music.playlist_pick_title")}</Text>
             <Text class="text-[13px] text-muted-foreground">
               {pendingAdd()
                 ? t("music.playlist_pick_hint", { title: pendingAdd()!.item.title })
@@ -1296,7 +1307,7 @@ export function MusicPage() {
                         <View class="flex-row items-center gap-3">
                           <PlaylistArtwork playlist={playlist()} class="size-12 shrink-0" />
                           <View class="min-w-0 flex-1 flex-col gap-0.5">
-                            <Text class="text-[16px] font-semibold text-foreground line-clamp-1">
+                            <Text class={`${phone() ? "text-[15px]" : "text-[16px]"} font-semibold text-foreground line-clamp-1`}>
                               {playlist().title}
                             </Text>
                             <Text class="text-[12px] text-muted-foreground">
@@ -1348,7 +1359,7 @@ export function MusicPage() {
             }
           >
             <View class="flex-col gap-4">
-              <Text class="text-[22px] font-bold text-foreground">
+              <Text class={`${phone() ? "text-[18px]" : "text-[22px]"} font-bold text-foreground`}>
                 {form().mode === "rename" ? t("music.playlist_rename") : t("music.playlist_new")}
               </Text>
               <Input

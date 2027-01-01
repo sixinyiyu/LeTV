@@ -45,10 +45,16 @@ const STORAGE = {
   "letv.plugin-home-catalog.v1": '"demo-mobile"',
 };
 
-function phoneApp(overrides?: { width?: number; height?: number; safeArea?: { top?: number; bottom?: number }; fontScale?: number }) {
+function phoneApp(overrides?: {
+  width?: number;
+  height?: number;
+  safeArea?: { top?: number; bottom?: number };
+  fontScale?: number;
+  storage?: Record<string, string>;
+}) {
   return open("../App.tsx", {
     locale: "zh-CN",
-    storage: STORAGE,
+    storage: { ...STORAGE, ...(overrides?.storage ?? {}) },
     width: overrides?.width ?? 360,
     height: overrides?.height ?? 800,
     safeArea: overrides?.safeArea,
@@ -114,6 +120,19 @@ test("phone detail stills fill two columns instead of a single half-width column
     expect(first.width).toBeGreaterThan(140);
     expect(second.x - (first.x + first.width)).toBeLessThanOrEqual(16);
     expect(second.x + second.width).toBeLessThanOrEqual(360 - 16 + 1);
+  }
+
+  const play = app.layout("role:button[立即播放]");
+  const favorite = app.layout("role:button[收藏]");
+  const episodes = app.layout("role:button[选集]");
+  expect(play).not.toBeNull();
+  expect(favorite).not.toBeNull();
+  expect(episodes).not.toBeNull();
+  if (play && favorite && episodes) {
+    expect(favorite.y).toBe(play.y);
+    expect(episodes.y).toBe(play.y);
+    expect(play.height).toBeLessThanOrEqual(40);
+    expect(episodes.x + episodes.width).toBeLessThanOrEqual(360 - 16 + 1);
   }
 });
 
@@ -211,5 +230,89 @@ test("phone scroll content clears the floating tab bar by the bottom safe area",
   expect(addRepository).not.toBeNull();
   if (pluginsDock && addRepository) {
     expect(addRepository.y + addRepository.height).toBeLessThanOrEqual(pluginsDock.y + 0.5);
+  }
+});
+
+test("phone settings returns to the remembered scroll position after visiting a section", async () => {
+  const app = await phoneApp();
+  await app.waitFor("首页");
+  await app.press("role:tab[设置]");
+  await app.waitFor("设置");
+  await app.scroll("能力插件", 1200);
+  const before = app.layout("role:button[能力插件]");
+  expect(before).not.toBeNull();
+  await app.press("能力插件");
+  await app.waitFor("插件仓库");
+  await app.back();
+  await app.waitFor("能力插件");
+  const after = app.layout("role:button[能力插件]");
+  expect(after).not.toBeNull();
+  if (before && after) {
+    expect(Math.abs(after.y - before.y)).toBeLessThan(40);
+  }
+});
+
+test("phone TVBox topic cards give the title room and put actions on their own row", async () => {
+  const topic = {
+    id: "topic-long",
+    name: "一个名字很长的电视直播专题",
+    configUrl: "https://tvbox.example.com/m.json",
+    importedAt: 1,
+    hasLive: false,
+    sourceIds: [],
+    lives: [],
+  };
+  const app = await phoneApp({
+    storage: { "letv.tvbox-topics.v1": JSON.stringify([topic]) },
+  });
+  await app.waitFor("首页");
+  await app.press("role:tab[设置]");
+  await app.waitFor("设置");
+  await app.press("影视源");
+  await app.waitFor("导入 TVBox 配置");
+
+  const name = app.layout("text:一个名字很长的电视直播专题");
+  const open = app.layout("role:button[打开专题]");
+  const remove = app.layout("role:button[删除]");
+  expect(name).not.toBeNull();
+  expect(open).not.toBeNull();
+  expect(remove).not.toBeNull();
+  if (name && open && remove) {
+    expect(name.width).toBeGreaterThan(180);
+    expect(open.y).toBe(remove.y);
+    expect(open.y).toBeGreaterThan(name.y + name.height - 1);
+    expect(remove.x + remove.width).toBeLessThanOrEqual(360 - 16 + 1);
+  }
+});
+
+test("phone live source cards hide the plugin name and keep actions on one row", async () => {
+  const app = await phoneApp({
+    storage: {
+      "letv.live-sources.v1": JSON.stringify([
+        {
+          id: "live-demo",
+          pluginId: "live_m3u",
+          name: "演示直播",
+          config: { url: "https://live.example.com/tv.m3u" },
+          addedAt: 1,
+        },
+      ]),
+    },
+  });
+  await app.waitFor("首页");
+  await app.press("role:tab[设置]");
+  await app.waitFor("设置");
+  await app.press("直播源");
+  await app.waitFor("已配置 1 个直播源");
+
+  expect(app.texts().filter((text) => text === "直播源（M3U / IPTV）").length).toBe(1);
+  const refresh = app.layout("role:button[刷新]");
+  const remove = app.layout("role:button[删除]");
+  expect(refresh).not.toBeNull();
+  expect(remove).not.toBeNull();
+  if (refresh && remove) {
+    expect(remove.y).toBe(refresh.y);
+    expect(remove.x).toBeGreaterThan(refresh.x);
+    expect(remove.x + remove.width).toBeLessThanOrEqual(360 - 16 + 1);
   }
 });

@@ -2,7 +2,7 @@
 // {
 //   "id": "douban",
 //   "name": "豆瓣",
-//   "version": 10,
+//   "version": 1,
 //   "api": 2,
 //   "provides": ["catalog"],
 //   "description": "豆瓣电影与剧集榜单、分类筛选、影视资料与搜索",

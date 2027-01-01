@@ -148,7 +148,7 @@ export function PlayerPage() {
     const media = session()?.media;
     if (!media) return "";
     const rating = typeof media.rating === "number" ? media.rating.toFixed(1) : null;
-    return [media.year, rating].filter(Boolean).join(" · ");
+    return rating ?? "";
   };
   const paused = signal(false);
   const showPlaylist = signal(false);

@@ -2,7 +2,7 @@
 // {
 //   "id": "tmdb",
 //   "name": "TMDB",
-//   "version": 9,
+//   "version": 1,
 //   "api": 2,
 //   "provides": ["catalog"],
 //   "description": "The Movie Database 电影与剧集榜单、分类发现与影视资料",

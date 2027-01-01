@@ -1,7 +1,7 @@
 // Synced lyrics panel (right column on wide screens) and the large centered view used by the
 // immersive full-screen player. Word timings from enhanced LRC / LRCLIB highlight word by word.
 import { effect, List, reduceMotion, Text, View, type ListRef, type ViewStyle } from "nsh";
-import { Pressable, Spinner } from "../../components/ui";
+import { Spinner } from "../../components/ui";
 import { transition } from "../../components/ui/motion";
 import { t } from "../../core/i18n";
 import {
@@ -83,7 +83,6 @@ export function MusicLyricsPanel(props: {
   lyrics: ParsedLyrics | null;
   origin: "plugin" | "lrclib" | null;
   time: number;
-  onSeek: (seconds: number) => void;
   warm?: boolean;
 }) {
   const lines = () => props.lyrics?.lines ?? [];
@@ -142,13 +141,7 @@ export function MusicLyricsPanel(props: {
           {(line, index) => {
             const active = () => synced() && index() === activeIndex();
             return (
-              <Pressable
-                onPress={() => {
-                  if (synced()) props.onSeek(line().time);
-                }}
-                accessibilityLabel={line().text}
-                class="rounded-xl px-3 py-1.5"
-              >
+              <View class="rounded-xl px-3 py-1.5">
                 <View class="flex-col gap-0.5">
                   <LyricLineText line={line()} time={props.time} active={active()} warm={props.warm} />
                   <If when={line().translation ?? null}>
@@ -167,7 +160,7 @@ export function MusicLyricsPanel(props: {
                     )}
                   </If>
                 </View>
-              </Pressable>
+              </View>
             );
           }}
         </List>

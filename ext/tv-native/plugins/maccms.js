@@ -2,7 +2,7 @@
 // {
 //   "id": "maccms",
 //   "name": "苹果 CMS",
-//   "version": 9,
+//   "version": 1,
 //   "api": 2,
 //   "provides": ["source", "catalog"],
 //   "description": "苹果 CMS 采集接口，兼容常见 CMS 资源站",

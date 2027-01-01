@@ -98,10 +98,13 @@ test("live page on a phone offers fullscreen and logo fallback", async () => {
   await app.waitFor("CCTV-1");
   expect(app.shows("CC")).toBe(true);
   expect(app.shows("全屏")).toBe(true);
+  expect(app.layout("id:bottom-tab-track")).not.toBeNull();
   await app.press("role:button[全屏]");
   await app.waitFor("退出全屏");
+  expect(app.layout("id:bottom-tab-track")).toBeNull();
   await app.press("role:button[退出全屏]");
   await app.waitFor("全屏");
+  expect(app.layout("id:bottom-tab-track")).not.toBeNull();
 });
 
 test("TVBox topic without lives hides the live channel", async () => {

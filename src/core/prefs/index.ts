@@ -30,3 +30,4 @@ export {
 } from "./channels";
 export { languagePref, setLanguagePref, languageLocale, LANGUAGE_STORAGE_KEY, type LanguagePref } from "./language";
 export { CATALOG_PROBE_STORAGE_KEY, probeCatalogPref, setProbeCatalogPref } from "./probe";
+export { bottomBarHidden, screenOrientations, setBottomBarHidden, setScreenOrientations, type ScreenOrientation } from "./chrome";

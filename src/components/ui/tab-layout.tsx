@@ -21,6 +21,7 @@ import {
 import { Tab, Tabs } from "nsh/base";
 import { Haptics } from "nsh/mobile";
 import { t } from "../../core/i18n";
+import { bottomBarHidden } from "../../core/prefs";
 import { glassSurfaceClass, glassSurfaceStyle } from "./glass";
 import { Icon, type IconName } from "./icon";
 import { activeForm } from "./layout";
@@ -194,7 +195,7 @@ function BottomBar<T extends string>(props: NavProps<T>) {
   });
 
   return (
-    <If when={keyboardFrame().height <= 0}>
+    <If when={keyboardFrame().height <= 0 && !bottomBarHidden()}>
     <View class="absolute inset-x-0 bottom-0 items-center pb-[env(safe-area-inset-bottom)]" style={BOX_NONE}>
       {/* Keep a whisper-light vignette only at the bottom system gesture edge so poster artwork passes unmuted behind the refracting glass capsule. */}
       <View

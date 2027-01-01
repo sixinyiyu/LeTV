@@ -20,6 +20,7 @@ import {
 import { t, uiLanguage } from "../../core/i18n";
 import { errorMessage, type PluginIndex, type PluginIndexEntry } from "../../core/lib";
 import { openSettingsSection } from "../../core/prefs";
+import { initialScrollOffset, rememberScrollOffset } from "../settings/scroll-memory";
 import {
   addRepository,
   applyPendingPluginUpdate,
@@ -248,7 +249,7 @@ function PluginCard(props: { plugin: PluginInfo; activeId: string }) {
       <View class="flex-col gap-1.5">
         <View class="flex-row flex-wrap items-center justify-between gap-2">
           <View class="min-w-0 flex-1 flex-row flex-wrap items-center gap-1.5">
-            <Text class="min-w-0 shrink text-[16px] font-semibold text-foreground line-clamp-1">{props.plugin.name}</Text>
+            <Text class={`min-w-0 shrink ${compact() ? "text-[15px]" : "text-[16px]"} font-semibold text-foreground line-clamp-1`}>{props.plugin.name}</Text>
             <If when={active()}>
               <Badge label={t("plugins.in_use")} variant="highlight" />
             </If>
@@ -256,7 +257,7 @@ function PluginCard(props: { plugin: PluginInfo; activeId: string }) {
               <Badge label={t("plugins.needs_setup")} variant="warning" />
             </If>
           </View>
-          <Text class="shrink-0 text-[12px] text-muted-foreground">
+          <Text class={`shrink-0 ${compact() ? "text-[11px]" : "text-[12px]"} text-muted-foreground`}>
             {t("plugins.version_origin", { version: props.plugin.version, origin: originLabel(props.plugin) })}
           </Text>
         </View>
@@ -264,7 +265,7 @@ function PluginCard(props: { plugin: PluginInfo; activeId: string }) {
         <View class="flex-row flex-wrap items-start justify-between gap-2">
           <If when={props.plugin.description}>
             {(description) => (
-              <Text class="min-w-[220px] flex-1 text-[13px] text-muted-foreground line-clamp-2">{description()}</Text>
+              <Text class={`${compact() ? "min-w-0" : "min-w-[220px]"} flex-1 ${compact() ? "text-[12px]" : "text-[13px]"} text-muted-foreground line-clamp-2`}>{description()}</Text>
             )}
           </If>
           <View class="flex-row flex-wrap items-center justify-end gap-1.5">
@@ -517,6 +518,7 @@ export function PluginsPage(props: { onBack?: () => void }) {
   const activeCatalog = computed(() => homeCatalog(uiLanguage()));
   const wide = () => formFactor() !== "phone";
   const phone = () => formFactor() === "phone";
+  const offset = initialScrollOffset("settings.plugins");
 
   cleanup(() => cancelHomePrefetch());
 
@@ -540,7 +542,15 @@ export function PluginsPage(props: { onBack?: () => void }) {
   };
 
   return (
-    <Scroll class="flex-1" style={formKeyboardInset() > 0 ? { marginBottom: formKeyboardInset() } : undefined} keyboardShouldPersistTaps={TAP_THROUGH} keyboardDismissMode="on-drag">
+    <Scroll
+      class="flex-1"
+      contentOffset={offset > 0 ? { y: offset } : undefined}
+      onScroll={(event) => rememberScrollOffset("settings.plugins", event.offset.y)}
+      scrollEventThrottle={100}
+      style={formKeyboardInset() > 0 ? { marginBottom: formKeyboardInset() } : undefined}
+      keyboardShouldPersistTaps={TAP_THROUGH}
+      keyboardDismissMode="on-drag"
+    >
       <View class={`${GAP.section} py-4`}>
         <View class={`flex-row items-center gap-2 ${gutterX()}`}>
           <If when={props.onBack}>

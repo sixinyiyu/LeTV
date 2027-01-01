@@ -69,8 +69,8 @@
     "zh": "这个影视源已删除"
   },
   "sources.delete": {
-    "en": "Delete the video source",
-    "zh": "删除影视源"
+    "en": "Delete",
+    "zh": "删除"
   },
   "sources.title": {
     "en": "Video sources",

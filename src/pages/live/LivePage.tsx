@@ -16,6 +16,7 @@ import {
   GAP,
   gutterX,
   IconButton,
+  Page,
   Pressable,
   Skeleton,
   Spinner,
@@ -35,7 +36,7 @@ import {
   type LiveSelection,
   type LiveSourceRecord,
 } from "../../core/live";
-import { openSettingsSection, rootBackOrHome } from "../../core/prefs";
+import { openSettingsSection, rootBackOrHome, setBottomBarHidden, setScreenOrientations } from "../../core/prefs";
 import { mainRouteIsTop, nav, rootStack, type TvBoxLiveRoute } from "../../router";
 
 /** One channel row in the channel browser. */
@@ -524,37 +525,39 @@ export function LivePage(props: LivePageProps = {}) {
       </View>
 
       <If when={!fullscreen()}>
-        <View class="flex-row items-center gap-2">
+        <View class={phone() ? "flex-col gap-2" : "flex-row items-center gap-2"}>
           <View class="min-w-0 flex-1 flex-col">
             <Text class="text-[20px] font-bold text-foreground line-clamp-1">{current()?.name ?? t("live.title")}</Text>
             <View class="flex-row items-center gap-2">
-              <Text class="text-[12px] text-muted-foreground line-clamp-1">
+              <Text class="min-w-0 flex-1 text-[12px] text-muted-foreground line-clamp-1">
                 {[selectedSource()?.name ?? "", current()?.group ?? ""].filter(Boolean).join(" · ")}
               </Text>
               <If when={buffering() && media()}>
-                <Text class="text-[12px] text-highlight">{t("live.buffering")}</Text>
+                <Text class="shrink-0 text-[12px] text-highlight">{t("live.buffering")}</Text>
               </If>
               <If when={playerError()}>
-                {(message) => <Text class="text-[12px] text-destructive line-clamp-1">{message()}</Text>}
+                {(message) => <Text class="min-w-0 flex-1 text-[12px] text-destructive line-clamp-1">{message()}</Text>}
               </If>
             </View>
           </View>
-          <IconButton icon="refresh" label={t("live.refresh")} variant="ghost" onPress={reload} />
-          <IconButton
-            icon={paused() ? "play" : "pause"}
-            label={paused() ? t("playback.resume") : t("playback.pause")}
-            variant="secondary"
-            onPress={() => paused.set(!paused())}
-          />
-          <IconButton icon="minus" label={t("live.prev_channel")} variant="secondary" onPress={() => stepChannel(-1)} />
-          <IconButton icon="plus" label={t("live.next_channel")} variant="secondary" onPress={() => stepChannel(1)} />
-          <IconButton
-            icon="fullscreen"
-            label={t("live.fullscreen")}
-            variant="secondary"
-            disabled={!media()}
-            onPress={() => fullscreen.set(true)}
-          />
+          <View class="flex-row items-center gap-2">
+            <IconButton icon="refresh" label={t("live.refresh")} variant="ghost" onPress={reload} />
+            <IconButton
+              icon={paused() ? "play" : "pause"}
+              label={paused() ? t("playback.resume") : t("playback.pause")}
+              variant="secondary"
+              onPress={() => paused.set(!paused())}
+            />
+            <IconButton icon="minus" label={t("live.prev_channel")} variant="secondary" onPress={() => stepChannel(-1)} />
+            <IconButton icon="plus" label={t("live.next_channel")} variant="secondary" onPress={() => stepChannel(1)} />
+            <IconButton
+              icon="fullscreen"
+              label={t("live.fullscreen")}
+              variant="secondary"
+              disabled={!media()}
+              onPress={() => fullscreen.set(true)}
+            />
+          </View>
         </View>
 
         <If when={(current()?.streams.length ?? 0) > 1}>
@@ -590,7 +593,17 @@ export function LivePage(props: LivePageProps = {}) {
     else rootBackOrHome();
   };
 
-  return (
+  effect(() => {
+    if (!phone() || !fullscreen() || !visible()) return;
+    setScreenOrientations(["landscape"]);
+    setBottomBarHidden(true);
+    return () => {
+      setScreenOrientations(null);
+      setBottomBarHidden(false);
+    };
+  });
+
+  const body = (
     <If when={visible()} else={<View class="flex-1" />}>
       <View class="min-h-0 flex-1 flex-col">
       <If when={!fullscreen()}>
@@ -671,7 +684,7 @@ export function LivePage(props: LivePageProps = {}) {
             }
           >
             <If
-              when={!!loaded()}
+              when={!!loaded() && !playlist.loading()}
               else={<LivePageSkeleton phone={phone()} />}
             >
               <View
@@ -699,4 +712,24 @@ export function LivePage(props: LivePageProps = {}) {
       </View>
     </If>
   );
+
+  if (props.route && (formFactor() === "phone" || formFactor() === "tablet")) {
+    return (
+      <Page
+        title={t("live.title")}
+        bar="none"
+        popOnBack={!fullscreen()}
+        onBackPress={() => {
+          if (fullscreen()) {
+            fullscreen.set(false);
+            return;
+          }
+          nav.pop();
+        }}
+      >
+        {body}
+      </Page>
+    );
+  }
+  return body;
 }

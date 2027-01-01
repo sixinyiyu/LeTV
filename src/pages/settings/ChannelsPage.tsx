@@ -30,8 +30,10 @@ import {
   scheduleHomePrefetch,
 } from "../../core/plugins";
 import { allChannels, isChannelDisabled, probeCatalogPref, setChannelDisabled, setProbeCatalogPref } from "../../core/prefs";
+import { initialScrollOffset, rememberScrollOffset } from "./scroll-memory";
 
 export function ChannelsPage(props: { onBack?: () => void }) {
+  const offset = initialScrollOffset("settings.channels");
   const plugins = computed(() => catalogPlugins(uiLanguage()));
   const active = computed(() => homeCatalog(uiLanguage()));
   const wide = () => formFactor() !== "phone";
@@ -61,7 +63,12 @@ export function ChannelsPage(props: { onBack?: () => void }) {
   cleanup(() => cancelHomePrefetch());
 
   return (
-    <Scroll class="flex-1">
+    <Scroll
+      class="flex-1"
+      contentOffset={offset > 0 ? { y: offset } : undefined}
+      onScroll={(event) => rememberScrollOffset("settings.channels", event.offset.y)}
+      scrollEventThrottle={100}
+    >
       <View class={`flex-col ${GAP.section} py-4`}>
         <View class={`flex-row items-center gap-2 ${gutterX()}`}>
           <If when={props.onBack}>

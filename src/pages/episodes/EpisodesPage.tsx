@@ -313,7 +313,7 @@ export function EpisodesPage(props: { route: EpisodesRoute }) {
                   const d = () => detail()!;
                   return (
                     <Text class="text-[13px] text-muted-foreground line-clamp-1">
-                      {[d().media.year ?? "", ...d().genres, ...d().countries].filter(Boolean).join(" · ")}
+                      {[...d().genres, ...d().countries].filter(Boolean).join(" · ")}
                     </Text>
                   );
                 }}

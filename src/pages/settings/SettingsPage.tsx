@@ -1,6 +1,6 @@
 // Settings: two-column on TV / tablet / desktop (categories + content) and a grouped list on phone.
 // 通用: TV mode + language; 资源集与频道: ChannelsPage; 影视源/直播源/音乐源/能力插件: subpages; 关于: app version.
-import { appInfo, effect, type JSX, Scroll, signal, Text, View } from "nsh";
+import { appInfo, cleanup, effect, type JSX, Scroll, signal, Text, View } from "nsh";
 import { Torrent } from "tv-torrent";
 import { t, uiLanguage } from "../../core/i18n";
 import { clearCatalogPageCache, clearHomeCache, homeCatalog, listPlugins } from "../../core/plugins";
@@ -33,6 +33,7 @@ import { LiveSourcesPage } from "../live/LiveSourcesPage";
 import { MusicSourcesPage } from "../music/MusicSourcesPage";
 import { PluginsPage } from "../plugins/PluginsPage";
 import { playbackSources } from "../../core/sources";
+import { initialScrollOffset, rememberScrollOffset, resetScrollMemory } from "./scroll-memory";
 import { clearLivePlaylistCache, liveSources } from "../../core/live";
 import { musicPlayerThemePref, musicSources, setMusicPlayerThemePref, type MusicPlayerTheme } from "../../core/music";
 import { favoriteItems } from "../../core/library/favorites";
@@ -319,9 +320,15 @@ function SettingsRoot(props: {
   const liveSourceCount = () => liveSources().length;
   const musicSourceCount = () => musicSources().length;
   const favoriteCount = () => favoriteItems().length;
+  const offset = initialScrollOffset("settings.root");
 
   return (
-    <Scroll class="flex-1">
+    <Scroll
+      class="flex-1"
+      contentOffset={offset > 0 ? { y: offset } : undefined}
+      onScroll={(event) => rememberScrollOffset("settings.root", event.offset.y)}
+      scrollEventThrottle={100}
+    >
       <View class={`${GAP.section} py-4`}>
         <View class={`flex-row items-center justify-between ${gutterX()}`}>
           <View class="min-w-0 flex-1 flex-row items-center gap-2">
@@ -451,6 +458,7 @@ function SettingsRoot(props: {
 }
 
 export function SettingsPage() {
+  cleanup(() => resetScrollMemory());
   const section = () => settingsSection();
   const setSection = (next: SettingsSection) => selectSettingsSection(next);
   const goBack = () => {
