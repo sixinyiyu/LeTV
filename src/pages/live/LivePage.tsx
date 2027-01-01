@@ -515,6 +515,12 @@ export function LivePage(props: LivePageProps = {}) {
         <If when={fullscreen()}>
           <View class="absolute right-4 top-4 flex-row items-center gap-2">
             <IconButton
+              icon={paused() ? "play" : "pause"}
+              label={paused() ? t("playback.resume") : t("playback.pause")}
+              variant="scrim"
+              onPress={() => paused.set(!paused())}
+            />
+            <IconButton
               icon="fullscreen-exit"
               label={t("live.exit_fullscreen")}
               variant="scrim"

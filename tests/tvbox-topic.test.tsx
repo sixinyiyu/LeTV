@@ -102,6 +102,12 @@ test("live page on a phone offers fullscreen and logo fallback", async () => {
   await app.press("role:button[全屏]");
   await app.waitFor("退出全屏");
   expect(app.layout("id:bottom-tab-track")).toBeNull();
+  const livePaused = () =>
+    (app.nativeProps("id:live-player-native")?.props as { paused?: boolean } | undefined)?.paused;
+  await app.press("role:button[暂停]");
+  await app.waitUntil(() => livePaused() === true);
+  await app.press("role:button[继续播放]");
+  await app.waitUntil(() => livePaused() === false);
   await app.press("role:button[退出全屏]");
   await app.waitFor("全屏");
   expect(app.layout("id:bottom-tab-track")).not.toBeNull();
