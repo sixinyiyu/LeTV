@@ -778,8 +778,8 @@ export function PlayerPage() {
                       </View>
                     }
                   >
-                    <View class="flex-col gap-2">
-                      <View class="flex-row items-center justify-center gap-4">
+                    <View class="flex-row items-center justify-between gap-1.5">
+                      <View class="flex-row items-center gap-1.5">
                         <If when={hasEpisodeNav()}>
                           <IconButton
                             icon="skip-back"
@@ -811,23 +811,23 @@ export function PlayerPage() {
                           />
                         </If>
                       </View>
-                      <View class="flex-row items-center justify-between gap-2">
-                        <View class="flex-row items-center gap-2">
-                          <Button
-                            label={t("playback.speed_value", { rate: rateText(rate()) })}
-                            size="sm"
-                            variant="secondary"
-                            onPress={cycleRate}
-                          />
-                          <If when={qualityHeights().length >= 2}>
-                            <Button
-                              label={t("playback.quality_value", { quality: qualityValueLabel() })}
-                              size="sm"
-                              variant="secondary"
-                              onPress={cycleQuality}
-                            />
-                          </If>
-                        </View>
+                      <View class="flex-row items-center gap-1.5">
+                        <Pressable
+                          onPress={cycleRate}
+                          accessibilityLabel={t("playback.speed_value", { rate: rateText(rate()) })}
+                          class="h-9 min-w-11 flex-row items-center justify-center rounded-full border border-scrim-foreground/15 bg-scrim-foreground/15 px-1.5"
+                        >
+                          <Text class="text-[12px] font-semibold text-foreground">{`${rateText(rate())}x`}</Text>
+                        </Pressable>
+                        <If when={qualityHeights().length >= 2}>
+                          <Pressable
+                            onPress={cycleQuality}
+                            accessibilityLabel={t("playback.quality_value", { quality: qualityValueLabel() })}
+                            class="h-9 min-w-11 flex-row items-center justify-center rounded-full border border-scrim-foreground/15 bg-scrim-foreground/15 px-1.5"
+                          >
+                            <Text class="text-[12px] font-semibold text-foreground line-clamp-1">{qualityValueLabel()}</Text>
+                          </Pressable>
+                        </If>
                         <IconButton
                           icon={muted() ? "volume-mute" : "volume"}
                           label={muted() ? t("playback.unmute") : t("playback.mute")}

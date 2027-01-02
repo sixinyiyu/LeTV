@@ -77,6 +77,21 @@ test("phone video player uses compact transport controls, fullscreen, mute and a
     video: [1080, 720],
   });
   await app.waitFor("清晰度 自动");
+  const playLayout = app.layout("role:button[暂停]");
+  const speedLayout = app.layout("role:button[倍速 1.25x]");
+  const qualityLayout = app.layout("role:button[清晰度 自动]");
+  const muteLayout = app.layout("role:button[静音]");
+  expect(playLayout).not.toBeNull();
+  expect(speedLayout).not.toBeNull();
+  expect(qualityLayout).not.toBeNull();
+  expect(muteLayout).not.toBeNull();
+  if (playLayout && speedLayout && qualityLayout && muteLayout) {
+    const centerY = (box: { y: number; height: number }) => box.y + box.height / 2;
+    expect(centerY(speedLayout)).toBe(centerY(playLayout));
+    expect(centerY(qualityLayout)).toBe(centerY(playLayout));
+    expect(centerY(muteLayout)).toBe(centerY(playLayout));
+    expect(muteLayout.x + muteLayout.width).toBeLessThanOrEqual(360 - 16 + 1);
+  }
   await app.press("role:button[清晰度 自动]");
   await app.waitFor("清晰度 1080P");
   expect((app.nativeProps("id:player-native")?.props as { quality?: unknown } | undefined)?.quality).toBe(1080);

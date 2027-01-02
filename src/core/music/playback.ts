@@ -6,7 +6,14 @@ import type { PlayMedia } from "tv-player";
 import { t, uiLanguage } from "../i18n";
 import { errorMessage } from "../lib";
 import { directMusicMedia } from "./direct";
-import { findMusicSource, matchMusicSources, musicMediaSource, musicPluginOf, musicSources } from "./index";
+import {
+  findMusicSource,
+  matchMusicSources,
+  musicDurationMismatch,
+  musicMediaSource,
+  musicPluginOf,
+  musicSources,
+} from "./index";
 import {
   MUSIC_PLAYBACK_MODES,
   MUSIC_QUALITIES,
@@ -51,7 +58,54 @@ export const musicFallbackAttempted = signal<string | null>(null);
 export const musicReplayNonce = signal(0);
 export const musicPendingSeek = signal<number | null>(null);
 export const musicPendingPaused = signal<boolean | null>(null);
+/** Feedback for the manual source switch action in the player settings sheet. */
+export const musicSourceFeedback = signal<string | null>(null);
 const playbackBridge = signal<MusicPlaybackResourceBridge | null>(null);
+
+/** Per-queue-item sources rejected after an error or an obviously truncated playback. */
+const rejectedMusicSources = new Map<string, Set<string>>();
+
+function musicQueueKey(item: MusicPlayItem): string {
+  return `${item.sourceId}:${item.item.id}`;
+}
+
+function musicSourceKey(item: MusicPlayItem): string {
+  return `${item.sourceId}:${item.item.id}`;
+}
+
+function rejectedForQueue(item: MusicPlayItem): Set<string> {
+  const key = musicQueueKey(item);
+  let rejected = rejectedMusicSources.get(key);
+  if (!rejected) {
+    rejected = new Set<string>();
+    rejectedMusicSources.set(key, rejected);
+  }
+  return rejected;
+}
+
+function musicMatchTarget(item: MusicPlayItem, effective: MusicPlayItem) {
+  return {
+    title: item.item.title,
+    artist: item.item.artist ?? null,
+    album: item.item.album ?? null,
+    duration: item.item.duration ?? effective.item.duration ?? null,
+  };
+}
+
+function asPlayItems(
+  candidates: Awaited<ReturnType<typeof matchMusicSources>>,
+  artwork: string | null,
+): MusicPlayItem[] {
+  return candidates.map((candidate) => ({
+    sourceId: candidate.sourceId,
+    pluginId: candidate.pluginId,
+    sourceName: candidate.sourceName,
+    item: artwork ? { ...candidate.item, artwork } : candidate.item,
+  }));
+}
+
+/** One playback-key duration check is enough; switching source changes the key and checks again. */
+let durationCheckedKey: string | null = null;
 
 let playerRef: NativeComponentRef | undefined;
 
@@ -134,6 +188,7 @@ export function musicSwitchTo(index: number): void {
   selectMusicIndex(index);
   musicPaused.set(false);
   musicError.set(null);
+  musicSourceFeedback.set(null);
   musicLoadedKey.set(null);
   musicFallbackAttempted.set(null);
   musicCurrentTime.set(0);
@@ -145,6 +200,7 @@ function resetMusicSourceState(): void {
   musicPendingPaused.set(null);
   musicPaused.set(false);
   musicError.set(null);
+  musicSourceFeedback.set(null);
   musicLoadedKey.set(null);
   musicFallbackAttempted.set(null);
   musicCurrentTime.set(0);
@@ -184,32 +240,99 @@ export async function tryFetchMusicSources(failure?: string): Promise<void> {
   musicFallbackBusy.set(true);
   musicError.set(null);
   try {
-    const candidates = await matchMusicSources(
-      {
-        title: currentItem.item.title,
-        artist: currentItem.item.artist ?? null,
-        album: currentItem.item.album ?? null,
-        duration: currentItem.item.duration ?? null,
-      },
-      uiLanguage(),
+    const effective = musicEffectiveItem(currentItem);
+    const candidates = await matchMusicSources(musicMatchTarget(currentItem, effective), uiLanguage());
+    const rejected = rejectedForQueue(currentItem);
+    const matched = asPlayItems(
+      candidates.filter((candidate) => !rejected.has(`${candidate.sourceId}:${candidate.item.id}`)),
+      currentItem.item.artwork ?? null,
     );
-    if (candidates.length === 0) {
+    if (matched.length === 0) {
       musicError.set(t("music.match_none"));
       return;
     }
-    // Matched music sources often return search items without artwork; keep the cover the user
-    // already saw on the catalog/list page so the player does not lose it after falling back.
-    const fallbackArtwork = currentItem.item.artwork ?? null;
-    const matched: MusicPlayItem[] = candidates.map((candidate) => ({
-      sourceId: candidate.sourceId,
-      pluginId: candidate.pluginId,
-      sourceName: candidate.sourceName,
-      item: fallbackArtwork ? { ...candidate.item, artwork: fallbackArtwork } : candidate.item,
-    }));
     replaceMusicQueueItem(current.index, (item) => ({ ...item, fallbacks: matched, fallbackIndex: 0 }));
     resetMusicSourceState();
   } catch (reason) {
     musicError.set(t("music.match_failed", { reason: errorMessage(reason) }));
+  } finally {
+    musicFallbackBusy.set(false);
+  }
+}
+
+/**
+ * Manually switches the current queue item to another matching music source. Used from the
+ * player settings when the current source is wrong or when the user simply prefers another one.
+ */
+export async function musicSwitchSource(): Promise<void> {
+  const current = musicSession();
+  const currentItem = musicCurrentItem();
+  if (!current || !currentItem || musicFallbackBusy()) return;
+  musicSourceFeedback.set(null);
+  musicFallbackBusy.set(true);
+  musicError.set(null);
+  try {
+    const effective = musicEffectiveItem(currentItem);
+    const currentKey = musicSourceKey(effective);
+    const rejected = rejectedForQueue(currentItem);
+    const candidates = await matchMusicSources(musicMatchTarget(currentItem, effective), uiLanguage());
+    const combined = [
+      ...(currentItem.fallbacks ?? []),
+      ...asPlayItems(
+        candidates.filter((candidate) => !rejected.has(`${candidate.sourceId}:${candidate.item.id}`)),
+        currentItem.item.artwork ?? null,
+      ),
+    ];
+    const options: MusicPlayItem[] = [];
+    const seen = new Set<string>();
+    for (const option of combined) {
+      const key = musicSourceKey(option);
+      if (key === currentKey || seen.has(key) || rejected.has(key)) continue;
+      seen.add(key);
+      options.push(option);
+    }
+    if (options.length === 0) {
+      const message = t("music.no_alternate_source");
+      musicSourceFeedback.set(message);
+      if (musicError()) musicError.set(message);
+      return;
+    }
+    replaceMusicQueueItem(current.index, (item) => ({ ...item, fallbacks: options, fallbackIndex: 0 }));
+    resetMusicSourceState();
+  } catch (reason) {
+    musicSourceFeedback.set(t("music.match_failed", { reason: errorMessage(reason) }));
+  } finally {
+    musicFallbackBusy.set(false);
+  }
+}
+
+async function correctWrongMusicSource(expectedDuration: number | null): Promise<void> {
+  const current = musicSession();
+  const currentItem = musicCurrentItem();
+  if (!current || !currentItem || musicFallbackBusy()) return;
+  const effective = musicEffectiveItem(currentItem);
+  const rejected = rejectedForQueue(currentItem);
+  rejected.add(musicSourceKey(effective));
+  musicFallbackBusy.set(true);
+  musicError.set(null);
+  try {
+    const target = musicMatchTarget(currentItem, effective);
+    if (expectedDuration && expectedDuration > 0) target.duration = expectedDuration;
+    const candidates = await matchMusicSources(target, uiLanguage());
+    const options = asPlayItems(
+      candidates.filter((candidate) => !rejected.has(`${candidate.sourceId}:${candidate.item.id}`)),
+      currentItem.item.artwork ?? null,
+    );
+    if (options.length === 0) {
+      playerRef?.command("stop");
+      musicError.set(t("music.duration_mismatch"));
+      return;
+    }
+    replaceMusicQueueItem(current.index, (item) => ({ ...item, fallbacks: options, fallbackIndex: 0 }));
+    resetMusicSourceState();
+  } catch {
+    playerRef?.command("stop");
+    musicError.set(t("music.duration_mismatch"));
   } finally {
     musicFallbackBusy.set(false);
   }
@@ -306,11 +429,25 @@ export function musicHandleNativeLoad(): void {
 export function musicHandleNativeProgress(currentTime: number, duration: number): void {
   musicCurrentTime.set(currentTime);
   if (duration > 0) musicDuration.set(duration);
+  const currentItem = musicCurrentItem();
+  const key = musicPlaybackKey();
+  if (!currentItem || !key || duration <= 0 || durationCheckedKey === key) return;
+  durationCheckedKey = key;
+  const effective = musicEffectiveItem(currentItem);
+  const expected = currentItem.item.duration ?? effective.item.duration ?? null;
+  if (!musicDurationMismatch(expected, duration)) return;
+  void correctWrongMusicSource(expected);
 }
 
 export function musicHandleNativeError(message?: string, code?: string): void {
   const currentItem = musicCurrentItem();
   musicLoadedKey.set(null);
+  if (currentItem) {
+    const rejected = rejectedForQueue(currentItem);
+    if (currentItem.fallbacks && currentItem.fallbacks.length > 0) {
+      rejected.add(musicSourceKey(musicEffectiveItem(currentItem)));
+    }
+  }
   if (currentItem && directMusicMedia(currentItem.item)) {
     void tryFetchMusicSources(message ?? code);
     return;
@@ -356,6 +493,7 @@ export function musicStop(): void {
   musicLoadedKey.set(null);
   musicFallbackBusy.set(false);
   musicFallbackAttempted.set(null);
+  musicSourceFeedback.set(null);
   musicReplayNonce.set(0);
   musicPendingSeek.set(null);
   musicPendingPaused.set(null);

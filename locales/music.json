@@ -216,6 +216,22 @@
     "en": "Match source",
     "zh": "匹配音源"
   },
+  "music.source_setting": {
+    "en": "Music source",
+    "zh": "音乐源"
+  },
+  "music.switch_source": {
+    "en": "Switch source",
+    "zh": "切换音源"
+  },
+  "music.no_alternate_source": {
+    "en": "No other matching music source found",
+    "zh": "没有找到可切换的其他音源"
+  },
+  "music.duration_mismatch": {
+    "en": "This source's length does not match the song. Please switch sources.",
+    "zh": "当前音源时长与歌曲不匹配，请切换音源"
+  },
   "music.matching": {
     "en": "Matching…",
     "zh": "匹配中…"

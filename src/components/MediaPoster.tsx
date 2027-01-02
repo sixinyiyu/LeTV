@@ -79,15 +79,15 @@ export function MediaPoster(props: { media: Media; rank?: number; width?: number
           {props.media.title}
         </Text>
       </View>
-      <View style={{ height: cardLineHeight(size().sub) }}>
-        <If when={mediaMeta(props.media)}>
-          {(meta) => (
+      <If when={mediaMeta(props.media)}>
+        {(meta) => (
+          <View style={{ height: cardLineHeight(size().sub) }}>
             <Text class="text-muted-foreground line-clamp-1" style={{ fontSize: size().sub }}>
               {meta()}
             </Text>
-          )}
-        </If>
-      </View>
+          </View>
+        )}
+      </If>
     </View>
   );
 }

@@ -1,7 +1,7 @@
 // 分集页: matches the media against every configured playback source (native best-effort batch
 // search + strict scoring → bounded Sources.detail requests), lists the source lines and their
 // episodes, and starts playback from the selected episode.
-import { computed, effect, resource, Scroll, signal, Text, untracked, View } from "nsh";
+import { computed, effect, resource, Scroll, signal, Text, untracked, View, windowSize } from "nsh";
 import { AppImage } from "../../components/AppImage";
 import type { Episode, Media, PlayLine, SourceItem } from "tv-native";
 import {
@@ -9,6 +9,7 @@ import {
   Empty,
   formFactor,
   GAP,
+  gutter,
   gutterX,
   Page,
   Pressable,
@@ -81,8 +82,14 @@ function episodeWidth(): number {
     case "tablet":
       return 238;
     default:
-      return 160;
+      // Phone episodes are a two-column grid that uses the full width between the page gutters.
+      return Math.max(1, (windowSize().width - gutter() * 2 - 12) / 2);
   }
+}
+
+function lineChipWidth(): number | undefined {
+  if (formFactor() !== "phone") return undefined;
+  return Math.max(1, (windowSize().width - gutter() * 2 - 8) / 2);
 }
 
 function EpisodesSkeleton() {
@@ -345,7 +352,7 @@ export function EpisodesPage(props: { route: EpisodesRoute }) {
               <EpisodesSkeleton />
             </If>
 
-            <If when={reconciled().hidden > 0}>
+            <If when={matchState().loading && reconciled().hidden > 0}>
               <Text class={`text-[12px] text-muted-foreground ${gutterX()}`}>
                 {t("episodes.filtered", { count: reconciled().hidden })}
               </Text>
@@ -369,16 +376,31 @@ export function EpisodesPage(props: { route: EpisodesRoute }) {
                 <Scroll horizontal class="w-full" scrollbar={false}>
                   <View class="flex-row items-center gap-2 px-4 py-0.5">
                     <Each of={choices()} key={(choice) => choice.key}>
-                      {(choice) => (
-                        <Button
-                          label={`${choice().match.source.name} · ${choice().line.name} · ${t("episodes.episode_count", {
-                            count: choice().line.episodes.length,
-                          })}`}
-                          size="sm"
-                          variant={choice().key === activeLine()?.key ? "primary" : "secondary"}
-                          onPress={() => selectedKey.set(choice().key)}
-                        />
-                      )}
+                      {(choice) => {
+                        const count = () =>
+                          t("episodes.episode_count", { count: choice().line.episodes.length });
+                        const source = () => choice().match.source.name;
+                        const active = () => choice().key === activeLine()?.key;
+                        return (
+                          <View style={lineChipWidth() === undefined ? undefined : { width: lineChipWidth() }}>
+                            <Pressable
+                              onPress={() => selectedKey.set(choice().key)}
+                              accessibilityLabel={`${source()} · ${choice().line.name} · ${count()}`}
+                              class={`h-9 min-w-0 flex-row items-center justify-center overflow-hidden rounded-full px-2 ${
+                                active() ? "bg-primary" : "bg-secondary"
+                              }`}
+                            >
+                              <Text
+                                class={`min-w-0 text-[13px] font-semibold line-clamp-1 ${
+                                  active() ? "text-primary-foreground" : "text-foreground"
+                                }`}
+                              >
+                                {`${source()} · ${count()}`}
+                              </Text>
+                            </Pressable>
+                          </View>
+                        );
+                      }}
                     </Each>
                   </View>
                 </Scroll>

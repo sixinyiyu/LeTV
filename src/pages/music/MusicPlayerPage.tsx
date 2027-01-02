@@ -35,7 +35,7 @@ import {
   type MusicQuality,
 } from "../../core/music";
 import { directMusicMedia } from "../../core/music/direct";
-import { musicSession, type MusicPlayItem } from "../../core/music/session";
+import { musicEffectiveItem, musicSession, type MusicPlayItem } from "../../core/music/session";
 import {
   musicCanNext as canNext,
   musicCanPrev as canPrev,
@@ -45,6 +45,8 @@ import {
   musicDuration as duration,
   musicFallbackBusy as fallbackBusy,
   musicLoaded,
+  musicSourceFeedback as sourceFeedback,
+  musicSwitchSource as switchSource,
   musicNext,
   musicPaused as paused,
   musicPlaybackError as playbackError,
@@ -812,6 +814,12 @@ export function MusicPlayerPage() {
                     variant="primary"
                     onPress={musicRetry}
                   />
+                  <Button
+                    label={t("music.switch_source")}
+                    variant="secondary"
+                    busy={fallbackBusy()}
+                    onPress={() => void switchSource()}
+                  />
                   <Button label={t("common.back")} variant="secondary" onPress={() => nav.pop()} />
                 </View>
               </View>
@@ -989,6 +997,26 @@ export function MusicPlayerPage() {
                     choices={MUSIC_PLAYBACK_MODES.map((id) => ({ id, label: modeLabel(id) }))}
                     onChoose={chooseMode}
                   />
+                </View>
+                <View class="flex-col gap-2">
+                  <Text class="text-[12px] font-semibold text-muted-foreground">
+                    {t("music.source_setting")}
+                  </Text>
+                  <View class="flex-row items-center justify-between gap-2">
+                    <Text class="min-w-0 flex-1 text-[14px] text-foreground line-clamp-1">
+                      {item() ? musicEffectiveItem(item()!).sourceName : ""}
+                    </Text>
+                    <Button
+                      label={t("music.switch_source")}
+                      size="sm"
+                      variant="secondary"
+                      busy={fallbackBusy()}
+                      onPress={() => void switchSource()}
+                    />
+                  </View>
+                  <If when={sourceFeedback()}>
+                    {(message) => <Text class="text-[12px] text-muted-foreground">{message()}</Text>}
+                  </If>
                 </View>
               </View>
             </View>

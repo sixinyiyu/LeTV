@@ -59,5 +59,54 @@ test("phone episodes page keeps many matched lines in one horizontal row", async
     expect(last.y).toBe(first.y);
     expect(last.x).toBeGreaterThan(middle.x);
     expect(episode.y).toBeLessThan(420);
+    // Phone line chips show exactly two columns and keep only the source name plus episode count.
+    expect(first.width).toBeLessThanOrEqual((360 - 16 * 2) / 2);
+    expect(app.shows("线路A")).toBe(false);
+    expect(app.shows("影视源01 · 2 集")).toBe(true);
   }
+
+  const secondEpisode = app.layout("role:button[第2集]");
+  expect(secondEpisode).not.toBeNull();
+  if (episode && secondEpisode) {
+    expect(secondEpisode.y).toBe(episode.y);
+    expect(secondEpisode.x).toBeGreaterThan(episode.x);
+    expect(secondEpisode.x + secondEpisode.width).toBeLessThanOrEqual(360 - 16 + 1);
+  }
+});
+
+test("a filtered mismatch hint disappears after matching completes", async () => {
+  const API_BAD = "https://vod-bad.example.com/api.php/provide/vod/";
+  const BAD = {
+    ...VOD,
+    vod_play_from: "线路C",
+    vod_play_url: Array.from({ length: 10 }, (_, index) => `第${index + 1}集$https://stream.example.com/c${index + 1}.m3u8`).join("#"),
+  };
+  const sources = [
+    { id: "s1", pluginId: "maccms", name: "影视源A", config: { api: API }, addedAt: 1 },
+    { id: "s2", pluginId: "maccms", name: "影视源B", config: { api: API_BAD }, addedAt: 2 },
+    { id: "s3", pluginId: "maccms", name: "影视源C", config: { api: API }, addedAt: 3 },
+  ];
+  const app = await open("../App.tsx", {
+    locale: "zh-CN",
+    width: 360,
+    height: 800,
+    storage: {
+      "letv.sources.v1": JSON.stringify(sources),
+      "letv.plugin-home-catalog.v1": '"tvbox:s1"',
+    },
+    network: {
+      [`GET ${API}*`]: (request) => apiResponse(request.url),
+      [`GET ${API_BAD}*`]: { body: { code: 1, page: 1, pagecount: 1, list: [BAD] } },
+    },
+  });
+  await app.waitFor("首页");
+  await app.waitFor("测试影片");
+  await app.press("role:button[测试影片]");
+  await app.waitFor("立即播放");
+  await app.press("role:button[立即播放]");
+  await app.waitFor("影视源A · 线路A · 2 集");
+  await app.waitFor("影视源C · 线路A · 2 集");
+  await app.wait(100);
+  expect(app.count("role:button[影视源B · 线路C · 10 集]")).toBe(0);
+  expect(app.shows("已过滤 1 个疑似不匹配的来源")).toBe(false);
 });

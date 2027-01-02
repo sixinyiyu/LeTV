@@ -363,6 +363,22 @@ function artistScore(target: string | null | undefined, candidate: string | null
   return -20;
 }
 
+/** A source shorter than this is treated as a preview snippet when the target length is unknown. */
+const MIN_UNKNOWN_TRACK_DURATION = 45;
+/** Reject sources below this fraction of the expected length (e.g. 30 s previews of a 3-minute song). */
+const SHORT_SOURCE_RATIO = 0.6;
+/** Small differences between metadata and the real track are normal; only a real gap marks a wrong source. */
+const SHORT_SOURCE_MIN_GAP = 45;
+
+/** Whether a source is obviously truncated compared with the expected track length. */
+export function musicDurationMismatch(
+  expected: number | null | undefined,
+  actual: number | null | undefined,
+): boolean {
+  if (!expected || !actual || expected <= 0 || actual <= 0) return false;
+  return actual < expected * SHORT_SOURCE_RATIO && expected - actual >= SHORT_SOURCE_MIN_GAP;
+}
+
 function durationScore(target: number | null | undefined, candidate: number | null | undefined): number {
   if (!target || !candidate || target <= 0 || candidate <= 0) return 0;
   const delta = Math.abs(target - candidate);
@@ -376,6 +392,14 @@ function durationScore(target: number | null | undefined, candidate: number | nu
 export function scoreMusicCandidate(target: MusicMatchTarget, item: MusicItem): number {
   const title = titleScore(normalizeText(target.title), normalizeText(item.title));
   if (title < 50) return 0;
+  const duration = item.duration;
+  if (typeof duration === "number" && duration > 0) {
+    if (target.duration && target.duration > 0) {
+      if (musicDurationMismatch(target.duration, duration)) return 0;
+    } else if (duration < MIN_UNKNOWN_TRACK_DURATION) {
+      return 0;
+    }
+  }
   const albumA = normalizeText(target.album);
   const albumB = normalizeText(item.album);
   let albumBonus = 0;

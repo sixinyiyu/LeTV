@@ -1,6 +1,6 @@
 import { expect, test } from "nsh/test";
 import type { MusicItem } from "tv-native";
-import { scoreMusicCandidate } from "./index";
+import { musicDurationMismatch, scoreMusicCandidate } from "./index";
 
 function item(title: string, artist?: string, album?: string, duration?: number): MusicItem {
   return { id: title, title, artist, album, duration };
@@ -25,4 +25,17 @@ test("duration outliers lose points", () => {
   const close = scoreMusicCandidate(target, item("晴天", "周杰伦", undefined, 270));
   const far = scoreMusicCandidate(target, item("晴天", "周杰伦", undefined, 600));
   expect(close).toBeGreaterThan(far);
+});
+
+test("short preview sources are rejected for a full-length target", () => {
+  const target = { title: "我们的爱", artist: "F.I.R.飞儿乐团", duration: 240 };
+  expect(musicDurationMismatch(240, 30)).toBe(true);
+  expect(scoreMusicCandidate(target, item("我们的爱", "F.I.R.飞儿乐团", undefined, 30))).toBe(0);
+  expect(scoreMusicCandidate(target, item("我们的爱", "F.I.R.飞儿乐团", undefined, 238))).toBeGreaterThan(0);
+});
+
+test("very short sources are rejected even without target duration metadata", () => {
+  const target = { title: "我们的爱", artist: "F.I.R.飞儿乐团" };
+  expect(scoreMusicCandidate(target, item("我们的爱", "F.I.R.飞儿乐团", undefined, 30))).toBe(0);
+  expect(scoreMusicCandidate(target, item("我们的爱", "F.I.R.飞儿乐团", undefined, 240))).toBeGreaterThan(0);
 });
