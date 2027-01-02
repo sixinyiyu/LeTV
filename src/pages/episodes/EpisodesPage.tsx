@@ -386,12 +386,12 @@ export function EpisodesPage(props: { route: EpisodesRoute }) {
                             <Pressable
                               onPress={() => selectedKey.set(choice().key)}
                               accessibilityLabel={`${source()} · ${choice().line.name} · ${count()}`}
-                              class={`h-9 min-w-0 flex-row items-center justify-center overflow-hidden rounded-full px-2 ${
+                              class={`h-9 min-w-0 flex-row items-center justify-center rounded-full px-2 ${
                                 active() ? "bg-primary" : "bg-secondary"
                               }`}
                             >
                               <Text
-                                class={`min-w-0 text-[13px] font-semibold line-clamp-1 ${
+                                class={`w-full min-w-0 text-center text-[13px] font-semibold line-clamp-1 ${
                                   active() ? "text-primary-foreground" : "text-foreground"
                                 }`}
                               >

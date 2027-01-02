@@ -24,7 +24,7 @@ test("phone episodes page keeps many matched lines in one horizontal row", async
   const sources = Array.from({ length: 12 }, (_, index) => ({
     id: `s${index + 1}`,
     pluginId: "maccms",
-    name: `影视源${String(index + 1).padStart(2, "0")}`,
+    name: index === 2 ? "超长影视播放源名称用于检查省略显示效果" : `影视源${String(index + 1).padStart(2, "0")}`,
     config: { api: API },
     addedAt: index + 1,
   }));
@@ -63,6 +63,14 @@ test("phone episodes page keeps many matched lines in one horizontal row", async
     expect(first.width).toBeLessThanOrEqual((360 - 16 * 2) / 2);
     expect(app.shows("线路A")).toBe(false);
     expect(app.shows("影视源01 · 2 集")).toBe(true);
+  }
+  const longChip = app.layout("role:button[超长影视播放源名称用于检查省略显示效果 · 线路A · 2 集]");
+  const longChipText = app.layout("text:超长影视播放源名称用于检查省略显示效果 · 2 集 >> nth=0");
+  expect(longChip).not.toBeNull();
+  expect(longChipText).not.toBeNull();
+  if (longChip && longChipText) {
+    expect(longChipText.x).toBeGreaterThanOrEqual(longChip.x + 8 - 0.5);
+    expect(longChipText.x + longChipText.width).toBeLessThanOrEqual(longChip.x + longChip.width - 8 + 0.5);
   }
 
   const secondEpisode = app.layout("role:button[第2集]");
