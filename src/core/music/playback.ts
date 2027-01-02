@@ -13,6 +13,7 @@ import {
   musicMediaSource,
   musicPluginOf,
   musicSources,
+  musicTrustedDuration,
 } from "./index";
 import {
   MUSIC_PLAYBACK_MODES,
@@ -89,7 +90,7 @@ function musicMatchTarget(item: MusicPlayItem, effective: MusicPlayItem) {
     title: item.item.title,
     artist: item.item.artist ?? null,
     album: item.item.album ?? null,
-    duration: item.item.duration ?? effective.item.duration ?? null,
+    duration: musicTrustedDuration(item.item.duration ?? effective.item.duration ?? null),
   };
 }
 
@@ -507,7 +508,7 @@ export function musicHandleNativeProgress(currentTime: number, duration: number)
   if (!currentItem || !key || duration <= 0 || durationCheckedKey === key) return;
   durationCheckedKey = key;
   const effective = musicEffectiveItem(currentItem);
-  const expected = currentItem.item.duration ?? effective.item.duration ?? null;
+  const expected = musicTrustedDuration(currentItem.item.duration ?? effective.item.duration ?? null);
   if (!musicDurationMismatch(expected, duration)) return;
   void correctWrongMusicSource(expected);
 }

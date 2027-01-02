@@ -415,24 +415,25 @@ export function isLikelyPreviewDuration(duration: number | null | undefined, tar
 /** Duration metadata below this is treated as unreliable/preview metadata rather than a target length. */
 const MIN_TRUSTED_TARGET_DURATION = 60;
 
-function trustedTargetDuration(duration: number | null | undefined): number | null {
+/** Duration metadata below 60 seconds is treated as preview/unreliable metadata, not a target length. */
+export function musicTrustedDuration(duration: number | null | undefined): number | null {
   return typeof duration === "number" && Number.isFinite(duration) && duration >= MIN_TRUSTED_TARGET_DURATION
     ? duration
     : null;
 }
 
-/** Reject sources below this fraction of the expected length (e.g. 30 s previews of a 3-minute song). */
-const SHORT_SOURCE_RATIO = 0.6;
-/** Small differences between metadata and the real track are normal; only a real gap marks a wrong source. */
-const SHORT_SOURCE_MIN_GAP = 45;
+/** Ignore small metadata drift; reject both truncated previews and much longer versions. */
+const DURATION_TOLERANCE_MIN_SECONDS = 45;
+const DURATION_TOLERANCE_RATIO = 0.2;
 
-/** Whether a source is obviously truncated compared with the expected track length. */
+/** Whether a source's duration is clearly different from the expected track length (in either direction). */
 export function musicDurationMismatch(
   expected: number | null | undefined,
   actual: number | null | undefined,
 ): boolean {
   if (!expected || !actual || expected <= 0 || actual <= 0) return false;
-  return actual < expected * SHORT_SOURCE_RATIO && expected - actual >= SHORT_SOURCE_MIN_GAP;
+  const tolerance = Math.max(DURATION_TOLERANCE_MIN_SECONDS, expected * DURATION_TOLERANCE_RATIO);
+  return Math.abs(actual - expected) > tolerance;
 }
 
 function durationScore(target: number | null | undefined, candidate: number | null | undefined): number {
@@ -450,7 +451,7 @@ export function scoreMusicCandidate(target: MusicMatchTarget, item: MusicItem): 
   const title = titleScore(normalizeText(target.title), normalizeText(item.title));
   if (title < 50) return 0;
   const duration = item.duration;
-  const expectedDuration = trustedTargetDuration(target.duration);
+  const expectedDuration = musicTrustedDuration(target.duration);
   if (typeof duration === "number" && duration > 0) {
     if (isLikelyPreviewDuration(duration, expectedDuration)) return 0;
     if (expectedDuration && musicDurationMismatch(expectedDuration, duration)) return 0;
@@ -573,7 +574,7 @@ export async function matchMusicSources(
     .sort((a, b) => b.score - a.score);
   if (candidates.length === 0) return [];
   const quality = musicQualityPref();
-  const expectedDuration = trustedTargetDuration(target.duration);
+  const expectedDuration = musicTrustedDuration(target.duration);
   const preflighted = await Promise.all(
     candidates.map(async (candidate): Promise<MusicMatchCandidate | null> => {
       const source = sources.find((entry) => entry.id === candidate.sourceId);

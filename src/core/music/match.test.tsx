@@ -20,11 +20,16 @@ test("unrelated music titles are rejected", () => {
   expect(scoreMusicCandidate(target, item("晴天-周杰伦 live", "周杰伦"))).toBeGreaterThan(0);
 });
 
-test("duration outliers lose points", () => {
+test("duration outliers in either direction are rejected", () => {
   const target = { title: "晴天", artist: "周杰伦", duration: 269 };
   const close = scoreMusicCandidate(target, item("晴天", "周杰伦", undefined, 270));
   const far = scoreMusicCandidate(target, item("晴天", "周杰伦", undefined, 600));
-  expect(close).toBeGreaterThan(far);
+  expect(close).toBeGreaterThan(0);
+  expect(far).toBe(0);
+  expect(scoreMusicCandidate(target, item("晴天", "周杰伦", undefined, 360))).toBe(0);
+  expect(musicDurationMismatch(287, 400)).toBe(true);
+  expect(musicDurationMismatch(287, 330)).toBe(false);
+  expect(musicDurationMismatch(240, 60)).toBe(true);
 });
 
 test("short preview sources are rejected for a full-length target", () => {
