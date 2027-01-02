@@ -1,6 +1,6 @@
 // 音频播放页: native audio playback with an ambient cover backdrop, synced/word-level lyrics,
 // an immersive full-screen lyric stage, playback modes, quality selection and a queue drawer.
-import { computed, effect, List, resource, signal, Text, untracked, View, type KeyEvent } from "nsh";
+import { computed, effect, List, resource, Scroll, signal, Text, untracked, View, type KeyEvent } from "nsh";
 import { Slider } from "nsh/base";
 import { AppImage } from "../../components/AppImage";
 import {
@@ -35,7 +35,11 @@ import {
   type MusicQuality,
 } from "../../core/music";
 import { directMusicMedia } from "../../core/music/direct";
-import { musicEffectiveItem, musicSession, type MusicPlayItem } from "../../core/music/session";
+import {
+  musicSession,
+  musicSourceOptions,
+  type MusicPlayItem,
+} from "../../core/music/session";
 import {
   musicCanNext as canNext,
   musicCanPrev as canPrev,
@@ -45,6 +49,8 @@ import {
   musicDuration as duration,
   musicFallbackBusy as fallbackBusy,
   musicLoaded,
+  musicRefreshSources as refreshSources,
+  musicSelectSource as selectSource,
   musicSourceFeedback as sourceFeedback,
   musicSwitchSource as switchSource,
   musicNext,
@@ -469,6 +475,18 @@ export function MusicPlayerPage() {
     value === "dark"
       ? "linear-gradient(135deg, #000000 0%, #12151a 100%)"
       : "linear-gradient(135deg, #ffc45a 0%, #d67c3e 46%, #1a2338 100%)";
+
+  const sourceOptions = () => {
+    const current = item();
+    return current ? musicSourceOptions(current) : { items: [] as MusicPlayItem[], currentIndex: 0 };
+  };
+  const sourceMeta = (entry: MusicPlayItem) => {
+    const parts: string[] = [];
+    const seconds = entry.item.duration ?? 0;
+    if (seconds > 0) parts.push(formatTime(seconds));
+    parts.push(qualityLabel(entry.resolved?.quality ?? quality()));
+    return parts.join(" · ");
+  };
 
   const title = () => item()?.item.title ?? session()?.title ?? "";
   const artist = () => item()?.item.artist ?? "";
@@ -999,21 +1017,62 @@ export function MusicPlayerPage() {
                   />
                 </View>
                 <View class="flex-col gap-2">
-                  <Text class="text-[12px] font-semibold text-muted-foreground">
-                    {t("music.source_setting")}
-                  </Text>
                   <View class="flex-row items-center justify-between gap-2">
-                    <Text class="min-w-0 flex-1 text-[14px] text-foreground line-clamp-1">
-                      {item() ? musicEffectiveItem(item()!).sourceName : ""}
+                    <Text class="text-[12px] font-semibold text-muted-foreground">
+                      {t("music.source_setting")}
                     </Text>
                     <Button
                       label={t("music.switch_source")}
                       size="sm"
                       variant="secondary"
                       busy={fallbackBusy()}
-                      onPress={() => void switchSource()}
+                      onPress={() => void refreshSources()}
                     />
                   </View>
+                  <Scroll class="max-h-[260px]">
+                    <View class="flex-col gap-2">
+                      <Each
+                        of={sourceOptions().items}
+                        key={(entry, index) => `${entry.sourceId}:${entry.item.id}:${index}`}
+                      >
+                        {(entry, index) => {
+                          const selected = () => index() === sourceOptions().currentIndex;
+                          return (
+                            <Pressable
+                              accessibilityLabel={entry().sourceName}
+                              class={`flex-row items-center gap-3 rounded-2xl border px-3 py-2.5 ${
+                                selected() ? "border-primary bg-primary/10" : "border-border bg-secondary/40"
+                              }`}
+                              onPress={() => selectSource(index())}
+                            >
+                              <View class="size-8 shrink-0 items-center justify-center rounded-full bg-background">
+                                <Text
+                                  class={`text-[15px] ${selected() ? "text-primary" : "text-muted-foreground"}`}
+                                >
+                                  ♪
+                                </Text>
+                              </View>
+                              <View class="min-w-0 flex-1 flex-col gap-0.5">
+                                <Text
+                                  class={`text-[15px] font-semibold line-clamp-1 ${
+                                    selected() ? "text-primary" : "text-foreground"
+                                  }`}
+                                >
+                                  {entry().sourceName}
+                                </Text>
+                                <Text class="text-[12px] text-muted-foreground line-clamp-1">
+                                  {sourceMeta(entry())}
+                                </Text>
+                              </View>
+                              <If when={selected()}>
+                                <Text class="text-[12px] font-bold text-primary">{t("music.playing")}</Text>
+                              </If>
+                            </Pressable>
+                          );
+                        }}
+                      </Each>
+                    </View>
+                  </Scroll>
                   <If when={sourceFeedback()}>
                     {(message) => <Text class="text-[12px] text-muted-foreground">{message()}</Text>}
                   </If>

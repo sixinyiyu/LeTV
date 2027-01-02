@@ -33,11 +33,16 @@ export function MusicPlaybackHost() {
     if (!current || !currentItem) return null;
     const effectiveItem = musicEffectiveItem(currentItem);
     const chosenQuality = untracked(musicQualityPref);
-    const direct = directMusicMedia(effectiveItem.item);
-    let url = direct?.url ?? "";
-    let headers: Record<string, string> = direct?.headers ?? {};
-    let expiresAt: number | null = direct?.expiresAt ?? null;
-    if (!direct) {
+    const cached = effectiveItem.resolved;
+    const usableCached =
+      cached && cached.quality === chosenQuality && (!cached.expiresAt || cached.expiresAt - Date.now() > 60_000)
+        ? cached
+        : null;
+    const direct = usableCached ? null : directMusicMedia(effectiveItem.item);
+    let url = usableCached?.url ?? direct?.url ?? "";
+    let headers: Record<string, string> = usableCached?.headers ?? direct?.headers ?? {};
+    let expiresAt: number | null = usableCached?.expiresAt ?? direct?.expiresAt ?? null;
+    if (!usableCached && !direct) {
       const plugins = listPlugins(uiLanguage());
       const source = findMusicSource(effectiveItem.sourceId);
       const plugin =

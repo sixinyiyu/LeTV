@@ -2,8 +2,16 @@
 // page and the audio player page.
 import { signal } from "nsh";
 import type { MusicItem } from "tv-native";
-import type { MusicPlaybackMode } from "./prefs";
+import type { MusicPlaybackMode, MusicQuality } from "./prefs";
 import { recordMusicRecent } from "./library";
+
+/** A playback URL resolved while preflighting a source, cached for this queue item. */
+export interface MusicResolvedMedia {
+  quality: MusicQuality;
+  url: string;
+  headers: Record<string, string>;
+  expiresAt?: number | null;
+}
 
 /** One queued track with the source that can resolve its playback URL. */
 export interface MusicPlayItem {
@@ -18,6 +26,8 @@ export interface MusicPlayItem {
   fallbacks?: MusicPlayItem[];
   /** Index into `fallbacks` currently used for playback (clamped when read). */
   fallbackIndex?: number;
+  /** Cached playable media from source preflight; playback uses it without resolving again. */
+  resolved?: MusicResolvedMedia;
 }
 
 export interface MusicSession {
@@ -37,6 +47,14 @@ export function musicEffectiveItem(entry: MusicPlayItem): MusicPlayItem {
   if (!candidates || candidates.length === 0) return entry;
   const index = Math.min(Math.max(0, entry.fallbackIndex ?? 0), candidates.length - 1);
   return candidates[index];
+}
+
+/** All selectable playback sources for a queue entry and the index of the active one. */
+export function musicSourceOptions(entry: MusicPlayItem): { items: MusicPlayItem[]; currentIndex: number } {
+  const candidates = entry.fallbacks;
+  if (!candidates || candidates.length === 0) return { items: [entry], currentIndex: 0 };
+  const currentIndex = Math.min(Math.max(0, entry.fallbackIndex ?? 0), candidates.length - 1);
+  return { items: candidates, currentIndex };
 }
 
 /** Replaces one queue entry without changing the queue order, length or current index. */

@@ -22,6 +22,9 @@ import {
 } from "./store";
 import { fetchLrclibLyrics } from "./lrclib";
 import { parseLyrics } from "./lyrics";
+import { directMusicMedia } from "./direct";
+import { musicQualityPref } from "./prefs";
+import type { MusicResolvedMedia } from "./session";
 
 export {
   MUSIC_SOURCES_STORAGE_KEY,
@@ -323,6 +326,8 @@ export interface MusicMatchCandidate {
   pluginId: string;
   item: MusicItem;
   score: number;
+  /** Playable media resolved during matching preflight; failed sources are omitted entirely. */
+  resolved?: MusicResolvedMedia;
 }
 
 function normalizeText(value: string | null | undefined): string {
@@ -426,9 +431,46 @@ function searchWithTimeout(
   });
 }
 
+async function preflightMediaWithTimeout(
+  plugin: PluginInfo,
+  config: Record<string, string>,
+  item: MusicItem,
+  quality: ReturnType<typeof musicQualityPref>,
+  signal?: AbortSignal,
+): Promise<MusicResolvedMedia | null> {
+  const direct = directMusicMedia(item);
+  if (direct) {
+    return { quality, url: direct.url, headers: direct.headers, expiresAt: direct.expiresAt };
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6_000);
+  const onAbort = () => controller.abort();
+  if (signal) {
+    if (signal.aborted) controller.abort();
+    else signal.addEventListener("abort", onAbort, { once: true });
+  }
+  try {
+    const resolved = await musicMediaSource(plugin, config, item, quality, controller.signal);
+    const url = typeof resolved?.url === "string" ? resolved.url.trim() : "";
+    if (!/^https?:\/\//i.test(url)) return null;
+    const headers: Record<string, string> = {};
+    for (const [key, value] of Object.entries(resolved.headers ?? {})) {
+      if (typeof value === "string" && value.trim()) headers[key] = value;
+    }
+    return { quality, url, headers, expiresAt: resolved.expiresAt ?? null };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", onAbort);
+  }
+}
+
 /**
- * Searches every configured music source for `target` and returns each source's best accepted
- * candidate. Sources that fail, time out or return unrelated tracks are omitted.
+ * Searches every configured music source for `target`, keeps each source's best accepted
+ * candidate, then preflights `getMediaSource()` so callers only receive sources that can actually
+ * resolve a playable URL. Sources that fail, time out, return unrelated tracks or have no media
+ * URL are omitted.
  */
 export async function matchMusicSources(
   target: MusicMatchTarget,
@@ -462,5 +504,19 @@ export async function matchMusicSources(
     }
   });
   const results = await Promise.all(tasks);
-  return results.filter((value): value is MusicMatchCandidate => value !== null).sort((a, b) => b.score - a.score);
+  const candidates = results
+    .filter((value): value is MusicMatchCandidate => value !== null)
+    .sort((a, b) => b.score - a.score);
+  if (candidates.length === 0) return [];
+  const quality = musicQualityPref();
+  const preflighted = await Promise.all(
+    candidates.map(async (candidate): Promise<MusicMatchCandidate | null> => {
+      const source = sources.find((entry) => entry.id === candidate.sourceId);
+      const plugin = source ? plugins.find((entry) => entry.id === source.pluginId) : null;
+      if (!source || !plugin) return null;
+      const resolved = await preflightMediaWithTimeout(plugin, source.config, candidate.item, quality, signal);
+      return resolved ? { ...candidate, resolved } : null;
+    }),
+  );
+  return preflighted.filter((value): value is MusicMatchCandidate => value !== null);
 }

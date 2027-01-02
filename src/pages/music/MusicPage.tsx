@@ -46,7 +46,7 @@ import {
   type MusicSourceRecord,
 } from "../../core/music";
 import { MUSIC_PLAYLIST_COLORS, MUSIC_RECENT_PREVIEW_LIMIT } from "../../core/music/library";
-import { startMusicPlayback, type MusicPlayItem } from "../../core/music/session";
+import { startMusicPlayback, type MusicPlayItem, type MusicResolvedMedia } from "../../core/music/session";
 import { openSettingsSection, rootBackOrHome } from "../../core/prefs";
 import { nav } from "../../router";
 
@@ -55,6 +55,7 @@ interface MusicResult {
   pluginId: string;
   sourceName: string;
   item: MusicItem;
+  resolved?: MusicResolvedMedia;
 }
 
 interface MusicSearchState {
@@ -441,6 +442,7 @@ export function MusicPage() {
       pluginId: entry.pluginId,
       sourceName: entry.sourceName,
       item: entry.item,
+      resolved: entry.resolved,
     }));
     feedback.set(null);
     startMusicPlayback(entries[selectedIndex]?.item.title ?? t("music.title"), items, selectedIndex);
@@ -473,6 +475,7 @@ export function MusicPage() {
           pluginId: candidate.pluginId,
           sourceName: candidate.sourceName,
           item: fallbackArtwork ? { ...candidate.item, artwork: fallbackArtwork } : candidate.item,
+          resolved: candidate.resolved,
         };
       });
       playList(entries, 0);
@@ -507,6 +510,7 @@ export function MusicPage() {
         pluginId: candidate.pluginId,
         sourceName: candidate.sourceName,
         item: fallbackArtwork ? { ...candidate.item, artwork: fallbackArtwork } : candidate.item,
+        resolved: candidate.resolved,
       }));
       startMusicPlayback(track.item.title, items, 0);
       nav.openMusicPlayer();
