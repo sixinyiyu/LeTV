@@ -28,6 +28,8 @@ import {
   deleteMusicPlaylist,
   findMusicPlaylist,
   findMusicSource,
+  isLikelyPreviewDuration,
+  isOriginalMusicVersion,
   matchMusicSources,
   moveMusicPlaylistTrack,
   musicPlaylistTitleTaken,
@@ -403,10 +405,15 @@ export function MusicPage() {
       if (seq !== generation) return;
       const items: MusicResult[] = [];
       const errors: string[] = [];
+      const wantsShortClip = /(铃声|彩铃|片段|试听|剪辑|短版)/.test(value);
       for (const result of settled) {
         if (result.status === "fulfilled") {
           const { source, pluginId, page } = result.value;
           for (const item of page.items ?? []) {
+            // Hide karaoke/instrumental/preview variants from cross-source search unless the
+            // user explicitly searched for one of those versions.
+            if (!isOriginalMusicVersion(value, item.title)) continue;
+            if (!wantsShortClip && isLikelyPreviewDuration(item.duration)) continue;
             items.push({ source, pluginId, sourceName: source.name, item });
           }
         } else if (!request.signal.aborted) {
@@ -524,7 +531,9 @@ export function MusicPage() {
   function playLibraryTracks(tracks: MusicLibraryTrack[], selectedKey: string) {
     const selected = tracks.find((track) => musicTrackKey(track) === selectedKey) ?? tracks[0] ?? null;
     if (!selected) return;
-    if (!isTrackAvailable(selected)) {
+    // Old recent/playlist entries may still point at a 30-second preview source; rematch them
+    // against configured sources instead of replaying a clipped URL.
+    if (!isTrackAvailable(selected) || (isLikelyPreviewDuration(selected.item.duration) && musicSources().length > 0)) {
       void matchAndPlayLibraryTrack(selected);
       return;
     }

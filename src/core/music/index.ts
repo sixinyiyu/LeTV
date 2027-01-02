@@ -23,6 +23,7 @@ import {
 import { fetchLrclibLyrics } from "./lrclib";
 import { parseLyrics } from "./lyrics";
 import { directMusicMedia } from "./direct";
+import { probeMusicMediaDuration } from "./media-probe";
 import { musicQualityPref } from "./prefs";
 import type { MusicResolvedMedia } from "./session";
 
@@ -370,6 +371,56 @@ function artistScore(target: string | null | undefined, candidate: string | null
 
 /** A source shorter than this is treated as a preview snippet when the target length is unknown. */
 const MIN_UNKNOWN_TRACK_DURATION = 45;
+/** Titles carrying these markers are non-original versions (preview/karaoke/instrumental). */
+const NON_ORIGINAL_TITLE_MARKERS = [
+  "伴奏",
+  "伴唱",
+  "纯音乐",
+  "卡拉ok",
+  "karaoke",
+  "instrumental",
+  "消音",
+  "试听",
+  "铃声",
+  "彩铃",
+  "片段",
+  "剪辑",
+  "钢琴版",
+  "吉他版",
+  "八音盒",
+  "翻唱",
+  "remix",
+  "现场版",
+  "演唱会",
+  "live版",
+];
+
+/** Whether `candidateTitle` is an accompaniment/preview/etc. version the target did not ask for. */
+export function isOriginalMusicVersion(targetTitle: string, candidateTitle: string): boolean {
+  const target = normalizeText(targetTitle);
+  const candidate = normalizeText(candidateTitle);
+  if (!candidate) return false;
+  return !NON_ORIGINAL_TITLE_MARKERS.some((marker) => candidate.includes(marker) && !target.includes(marker));
+}
+
+/** A very short candidate is a preview clip unless the target itself is a short track. */
+export function isLikelyPreviewDuration(duration: number | null | undefined, targetDuration?: number | null): boolean {
+  if (typeof duration !== "number" || !Number.isFinite(duration) || duration <= 0) return false;
+  if (typeof targetDuration === "number" && targetDuration > 0 && targetDuration < MIN_UNKNOWN_TRACK_DURATION * 2) {
+    return duration < targetDuration * 0.6;
+  }
+  return duration < MIN_UNKNOWN_TRACK_DURATION;
+}
+
+/** Duration metadata below this is treated as unreliable/preview metadata rather than a target length. */
+const MIN_TRUSTED_TARGET_DURATION = 60;
+
+function trustedTargetDuration(duration: number | null | undefined): number | null {
+  return typeof duration === "number" && Number.isFinite(duration) && duration >= MIN_TRUSTED_TARGET_DURATION
+    ? duration
+    : null;
+}
+
 /** Reject sources below this fraction of the expected length (e.g. 30 s previews of a 3-minute song). */
 const SHORT_SOURCE_RATIO = 0.6;
 /** Small differences between metadata and the real track are normal; only a real gap marks a wrong source. */
@@ -395,21 +446,20 @@ function durationScore(target: number | null | undefined, candidate: number | nu
 
 /** Scores a candidate track against a target: title dominates, then artist, album and duration. */
 export function scoreMusicCandidate(target: MusicMatchTarget, item: MusicItem): number {
+  if (!isOriginalMusicVersion(target.title, item.title)) return 0;
   const title = titleScore(normalizeText(target.title), normalizeText(item.title));
   if (title < 50) return 0;
   const duration = item.duration;
+  const expectedDuration = trustedTargetDuration(target.duration);
   if (typeof duration === "number" && duration > 0) {
-    if (target.duration && target.duration > 0) {
-      if (musicDurationMismatch(target.duration, duration)) return 0;
-    } else if (duration < MIN_UNKNOWN_TRACK_DURATION) {
-      return 0;
-    }
+    if (isLikelyPreviewDuration(duration, expectedDuration)) return 0;
+    if (expectedDuration && musicDurationMismatch(expectedDuration, duration)) return 0;
   }
   const albumA = normalizeText(target.album);
   const albumB = normalizeText(item.album);
   let albumBonus = 0;
   if (albumA && albumB) albumBonus = albumA === albumB ? 10 : albumA.includes(albumB) || albumB.includes(albumA) ? 5 : 0;
-  return title + artistScore(target.artist, item.artist) + albumBonus + durationScore(target.duration, item.duration);
+  return title + artistScore(target.artist, item.artist) + albumBonus + durationScore(expectedDuration, item.duration);
 }
 
 function searchWithTimeout(
@@ -436,12 +486,9 @@ async function preflightMediaWithTimeout(
   config: Record<string, string>,
   item: MusicItem,
   quality: ReturnType<typeof musicQualityPref>,
+  expectedDuration: number | null,
   signal?: AbortSignal,
 ): Promise<MusicResolvedMedia | null> {
-  const direct = directMusicMedia(item);
-  if (direct) {
-    return { quality, url: direct.url, headers: direct.headers, expiresAt: direct.expiresAt };
-  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 6_000);
   const onAbort = () => controller.abort();
@@ -450,14 +497,31 @@ async function preflightMediaWithTimeout(
     else signal.addEventListener("abort", onAbort, { once: true });
   }
   try {
-    const resolved = await musicMediaSource(plugin, config, item, quality, controller.signal);
-    const url = typeof resolved?.url === "string" ? resolved.url.trim() : "";
-    if (!/^https?:\/\//i.test(url)) return null;
-    const headers: Record<string, string> = {};
-    for (const [key, value] of Object.entries(resolved.headers ?? {})) {
-      if (typeof value === "string" && value.trim()) headers[key] = value;
+    let url = "";
+    let headers: Record<string, string> = {};
+    let expiresAt: number | null = null;
+    const direct = directMusicMedia(item);
+    if (direct) {
+      url = direct.url;
+      headers = direct.headers;
+      expiresAt = direct.expiresAt;
+    } else {
+      const resolved = await musicMediaSource(plugin, config, item, quality, controller.signal);
+      url = typeof resolved?.url === "string" ? resolved.url.trim() : "";
+      if (!/^https?:\/\//i.test(url)) return null;
+      for (const [key, value] of Object.entries(resolved.headers ?? {})) {
+        if (typeof value === "string" && value.trim()) headers[key] = value;
+      }
+      expiresAt = resolved.expiresAt ?? null;
     }
-    return { quality, url, headers, expiresAt: resolved.expiresAt ?? null };
+    // Metadata can lie (or be missing) on preview endpoints; probe the resolved URL and reject
+    // clips before they appear as preflighted sources.
+    const probedDuration = await probeMusicMediaDuration(url, headers, signal);
+    if (probedDuration !== null) {
+      if (isLikelyPreviewDuration(probedDuration, expectedDuration)) return null;
+      if (expectedDuration && musicDurationMismatch(expectedDuration, probedDuration)) return null;
+    }
+    return { quality, url, headers, expiresAt };
   } catch {
     return null;
   } finally {
@@ -509,12 +573,20 @@ export async function matchMusicSources(
     .sort((a, b) => b.score - a.score);
   if (candidates.length === 0) return [];
   const quality = musicQualityPref();
+  const expectedDuration = trustedTargetDuration(target.duration);
   const preflighted = await Promise.all(
     candidates.map(async (candidate): Promise<MusicMatchCandidate | null> => {
       const source = sources.find((entry) => entry.id === candidate.sourceId);
       const plugin = source ? plugins.find((entry) => entry.id === source.pluginId) : null;
       if (!source || !plugin) return null;
-      const resolved = await preflightMediaWithTimeout(plugin, source.config, candidate.item, quality, signal);
+      const resolved = await preflightMediaWithTimeout(
+        plugin,
+        source.config,
+        candidate.item,
+        quality,
+        expectedDuration,
+        signal,
+      );
       return resolved ? { ...candidate, resolved } : null;
     }),
   );

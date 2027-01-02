@@ -1,6 +1,6 @@
 import { expect, test } from "nsh/test";
 import type { MusicItem } from "tv-native";
-import { musicDurationMismatch, scoreMusicCandidate } from "./index";
+import { isLikelyPreviewDuration, isOriginalMusicVersion, musicDurationMismatch, scoreMusicCandidate } from "./index";
 
 function item(title: string, artist?: string, album?: string, duration?: number): MusicItem {
   return { id: title, title, artist, album, duration };
@@ -38,4 +38,23 @@ test("very short sources are rejected even without target duration metadata", ()
   const target = { title: "我们的爱", artist: "F.I.R.飞儿乐团" };
   expect(scoreMusicCandidate(target, item("我们的爱", "F.I.R.飞儿乐团", undefined, 30))).toBe(0);
   expect(scoreMusicCandidate(target, item("我们的爱", "F.I.R.飞儿乐团", undefined, 240))).toBeGreaterThan(0);
+});
+
+test("accompaniment and instrumental versions are rejected for a normal song", () => {
+  const target = { title: "我们的爱", artist: "F.I.R.飞儿乐团", duration: 240 };
+  expect(scoreMusicCandidate(target, item("我们的爱 (伴奏)", "F.I.R.飞儿乐团", undefined, 240))).toBe(0);
+  expect(scoreMusicCandidate(target, item("我们的爱（纯音乐）", "F.I.R.飞儿乐团", undefined, 240))).toBe(0);
+  expect(isOriginalMusicVersion("我们的爱", "我们的爱 伴奏")).toBe(false);
+  expect(scoreMusicCandidate(target, item("我们的爱", "F.I.R.飞儿乐团", undefined, 240))).toBeGreaterThan(0);
+  const karaokeTarget = { title: "我们的爱 伴奏", artist: "F.I.R.飞儿乐团", duration: 240 };
+  expect(scoreMusicCandidate(karaokeTarget, item("我们的爱（伴奏）", "F.I.R.飞儿乐团", undefined, 240))).toBeGreaterThan(0);
+});
+
+test("suspicious 30-second target metadata does not make preview clips win", () => {
+  const target = { title: "我们的爱", artist: "F.I.R.飞儿乐团", duration: 30 };
+  expect(scoreMusicCandidate(target, item("我们的爱", "F.I.R.飞儿乐团", undefined, 30))).toBe(0);
+  expect(scoreMusicCandidate(target, item("我们的爱", "F.I.R.飞儿乐团", undefined, 240))).toBeGreaterThan(0);
+  expect(isLikelyPreviewDuration(30, null)).toBe(true);
+  expect(isLikelyPreviewDuration(30, 240)).toBe(true);
+  expect(isLikelyPreviewDuration(240, 240)).toBe(false);
 });
